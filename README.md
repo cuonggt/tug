@@ -46,8 +46,10 @@ registering to two-factor logins, passkeys, in place of a password too,
 a profile photo, API tokens,
 notifications in the app and by mail, and the browsers an account is
 logged in from, each to log out, in SQLite, Postgres or MySQL.
-[The guide](docs/README.md) covers all of it, and
-[docs/roadmap.md](docs/roadmap.md) has how it was built.
+[The guide](docs/README.md) covers all of it, each package's
+documentation on [pkg.go.dev](https://pkg.go.dev/github.com/cuonggt/tug)
+has examples that run, and [docs/roadmap.md](docs/roadmap.md) has how it
+was built.
 
 ```sh
 go install github.com/cuonggt/tug/cmd/tug@latest

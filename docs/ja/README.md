@@ -1,8 +1,8 @@
-<!-- translated from docs/README.md at 0d6aa7196464 -->
+<!-- translated from docs/README.md at ef53c106adfb -->
 
 # tug ガイド
 
-tug は、フロントエンドに [Inertia.js](https://inertiajs.com) を使う Go アプリのための Web フレームワークです。Go のハンドラーが、間に API を挟まずに、props を渡して React、Vue、Svelte のページをレンダリングし、アプリ全体は単一のバイナリになります。このガイドでは、新しいアプリを作るところからデプロイまでを扱います。さらに詳しいことは、[pkg.go.dev](https://pkg.go.dev/github.com/cuonggt/tug) にある各パッケージのドキュメントを参照してください。
+tug は、フロントエンドに [Inertia.js](https://inertiajs.com) を使う Go アプリのための Web フレームワークです。Go のハンドラーが、間に API を挟まずに、props を渡して React、Vue、Svelte のページをレンダリングし、アプリ全体は単一のバイナリになります。このガイドでは、新しいアプリを作るところからデプロイまでを扱います。さらに詳しいことは、[pkg.go.dev](https://pkg.go.dev/github.com/cuonggt/tug) にある各パッケージのドキュメントを参照してください。主な使い方の例もあり、テストと同じように実行されます。
 
 1. [はじめに](getting-started.md)：tug をインストールし、アプリを作って実行し、ページとフォームを追加します。
 2. [ルーティングとハンドラー](../routing.md)：App、ルート、絶対 URL と署名付きリンク、グループ、ミドルウェア（セキュリティヘッダーもその 1 つ）、リクエストに応答したルート、プロキシの背後にいるクライアントのアドレス、`Ctx`、ファイル、ダウンロード、ストリームとイベント、リクエストのバインド、エラー。

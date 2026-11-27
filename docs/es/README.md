@@ -1,4 +1,4 @@
-<!-- translated from docs/README.md at 0d6aa7196464 -->
+<!-- translated from docs/README.md at ef53c106adfb -->
 
 # La guía de tug
 
@@ -8,7 +8,8 @@ de React, Vue o Svelte con props, sin una API de por medio, y toda la
 aplicación se distribuye como un único binario. Esta guía va de una
 aplicación nueva a una desplegada. La documentación de cada paquete, en
 [pkg.go.dev](https://pkg.go.dev/github.com/cuonggt/tug), tiene el resto de
-los detalles.
+los detalles, con ejemplos de sus puntos de entrada, que se ejecutan como
+sus pruebas.
 
 1. [Primeros pasos](getting-started.md): instalar tug, crear una aplicación,
    ejecutarla y añadirle una página y un formulario.

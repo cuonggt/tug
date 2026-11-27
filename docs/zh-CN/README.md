@@ -1,8 +1,8 @@
-<!-- translated from docs/README.md at 0d6aa7196464 -->
+<!-- translated from docs/README.md at ef53c106adfb -->
 
 # tug 指南
 
-tug 是一个 Web 框架，面向前端使用 [Inertia.js](https://inertiajs.com) 的 Go 应用：Go 处理函数用 props 渲染 React、Vue 或 Svelte 页面，中间无需 API，整个应用以单个二进制文件发布。本指南从新建应用一直讲到部署上线。其余细节请参阅 [pkg.go.dev](https://pkg.go.dev/github.com/cuonggt/tug) 上各个包自己的文档。
+tug 是一个 Web 框架，面向前端使用 [Inertia.js](https://inertiajs.com) 的 Go 应用：Go 处理函数用 props 渲染 React、Vue 或 Svelte 页面，中间无需 API，整个应用以单个二进制文件发布。本指南从新建应用一直讲到部署上线。其余细节请参阅 [pkg.go.dev](https://pkg.go.dev/github.com/cuonggt/tug) 上各个包自己的文档，其中有各个包主要用法的示例，它们像测试一样运行。
 
 1. [快速上手](getting-started.md)：安装 tug，创建并运行应用，再添加一个页面和一个表单。
 2. [路由与处理函数](../routing.md)：App、路由、绝对链接与签名链接、路由组、中间件（其中包括安全响应头）、响应了请求的路由、代理之后的客户端地址、`Ctx`、文件、下载、流与事件、请求绑定，以及错误。

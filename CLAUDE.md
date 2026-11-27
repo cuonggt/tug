@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 tug is a Go web framework for apps whose frontend is Inertia.js v3: Go
 handlers render React, Vue or Svelte pages with props, with no API in
 between. It is built in milestones, and `docs/roadmap.md` has the plan,
-the decisions behind it and where it stands: M1 to M71 are done, which is
+the decisions behind it and where it stands: M1 to M72 are done, which is
 the HTTP core, Inertia pages with Vite, forms and validation, the rest of
 the v3 protocol, the CLI, v0.1.0 (the auth starter and the guide), the
 auth starter made whole (v0.2.0): email verification, remember me,
@@ -248,7 +248,11 @@ request changes it, flashes, or is shown a flash, and otherwise once the
 cookie is a minute old, and never by a request whose handler didn't ask,
 as the build's files', so a response answered after a newer cookie, a
 login's, doesn't put the older back, and in the auth starter, a login
-that has ended answered as a guest, its session passed, left as it came.
+that has ended answered as a guest, its session passed, left as it came,
+and examples on pkg.go.dev (v1.9.1): an `example_test.go` in each of the
+26 packages an app imports, of its ways in, which `go test` runs and
+holds to their output, but what needs the network, Node or a
+`*testing.T`, compiled alone, and a test that a package has one.
 `README.md` is the front door, and `docs/` the guide, a page per part of
 tug. Change them with the behaviour. The website is the guide made into
 pages by `site/`, which GitHub Pages serves, in English and in Spanish,
@@ -1827,4 +1831,11 @@ tug logs through `slog.Default()` and never sets it; that's the app's call.
   lucide, sonner, qrcode.react) are.
 - **The decisions in `docs/roadmap.md` are settled.** Ask before reopening
   one.
+- **Each package an app imports has examples**, pkg.go.dev's, in its
+  `example_test.go`, an external test package, of its ways in, with an
+  `// Output:` that `go test` holds them to, but those that need the
+  network, Node or a `*testing.T`, which are compiled alone; what they
+  print never changes from run to run. `TestEachPackageHasAnExample`, in
+  `packages_test.go`, fails for a package outside `internal/`, `cmd/`
+  and `examples/` without one.
 - **Commit subjects are one line**, imperative.

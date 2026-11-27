@@ -1,4 +1,4 @@
-<!-- translated from docs/README.md at 0d6aa7196464 -->
+<!-- translated from docs/README.md at ef53c106adfb -->
 
 # Hướng dẫn sử dụng tug
 
@@ -8,7 +8,8 @@ hoặc Svelte với props, không cần API ở giữa, và cả ứng dụng đ
 thành một binary duy nhất. Hướng dẫn này đi từ một ứng dụng mới tạo đến khi
 ứng dụng được triển khai. Tài liệu riêng của từng gói, trên
 [pkg.go.dev](https://pkg.go.dev/github.com/cuonggt/tug), trình bày phần chi
-tiết còn lại.
+tiết còn lại, cùng các ví dụ về những cách dùng chính của gói, chạy được
+như các bài kiểm thử của nó.
 
 1. [Bắt đầu](getting-started.md): cài đặt tug, tạo một ứng dụng, chạy nó,
    rồi thêm một trang và một form.

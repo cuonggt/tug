@@ -78,7 +78,7 @@ to 3.11.0, November 2026), written against
 | M69 | Flash, kept and forgotten  | done   |
 | M70 | A plain app's database     | done   |
 | M71 | Sessions written on change | done   |
-| M72 | Examples on pkg.go.dev     | later  |
+| M72 | Examples on pkg.go.dev     | done   |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -7407,7 +7407,7 @@ Choices made on the way:
   each page until a login replaces it, which is rare, and writing it
   away would be the write to leave out.
 
-## M72 · Examples on pkg.go.dev — later
+## M72 · Examples on pkg.go.dev — done
 
 The guide's index sends a reader to pkg.go.dev for the detail of each
 package, and pkg.go.dev, where a Go developer looks first, shows tug's
@@ -7432,33 +7432,42 @@ changes. To be released as v1.9.1.
   - `validate`: a struct's tags and the errors they make, in English and
     in another language, and `Rule`, a tag of the app's own.
   - `lang`: a catalog from files, `T` with a placeholder, `Choice` by a
-    count, `Number`, and `Dir`.
+    count, `Number` and `Decimal` in four languages, one with no file,
+    so English, and `Dir`.
   - `crypt`: a value sealed for its owner, opened, and not opened for
     another.
   - `storage`: a file on the local disk, put, listed, opened and moved,
-    and a signed link to it.
+    and a signed link to it, which its route lets through, where the
+    bare path is refused; and `FromEnv`'s disk, an S3's or the local's.
   - `vite`: the tags a build's manifest gives an entry.
   - `middleware`: the headers `Headers` adds, `CSP`'s policy,
     `TrustProxies`' client address, and `CORS`' answer to a preflight.
   - `auth`: a password hashed and checked, a `Throttle`'s tries, an
     ability's yes and no, an access token and its hash, and a login in a
     session.
-  - `mail`: a message `Log` writes out, and `mailtest.Outbox`'s `Sent`.
+  - `mail`: a message `Log` writes out, and `SMTP`'s; and
+    `mailtest.Outbox`'s `Sent`, and its `Next` in a test.
   - `queue`: a kind handled, pushed and drained, on `queuetest.Memory`,
-    and the next runs of an `Every` and a `Cron`.
+    and the next runs of an `Every` and a `Cron`; and in `queuetest`, a
+    unique kind's push of a value that waits doing nothing.
   - `cache`: `Remember` working a value out once, and a lock held and let
     go.
   - `broadcast`: an event published to a subscriber, and who's on a
     channel.
   - `migrate`: migrations loaded from files, by their names, split at
     their `-- down` line.
+  - `passkeytest`: a passkey added and logged in with, by an
+    `auth.Passkeys` and the authenticator, in one session; and
+    `sessiontest`'s `Memory`, a session kept on the server.
+  - `ssr` and `letsencrypt`: an app rendering its first visits by Node,
+    and one serving HTTPS by Let's Encrypt's certificates.
 - **Run, and held to their output:** each has an `// Output:` comment,
   which `go test` checks, but those that need what a test can't reach:
-  S3, SMTP, Let's Encrypt, `ssr`'s Node, and the packages of tests'
-  helpers that take a `*testing.T`, `tugtest`, `sessiontest`,
-  `cachetest`, `throttletest`, `migratetest`, `passkeytest`, and
-  `queuetest`'s and `broadcasttest`'s `TestStore`, whose examples are a
-  test's body, compiled and not run.
+  S3, SMTP, Let's Encrypt, `ssr`'s Node, and the helpers of tests that
+  take a `*testing.T`, `tugtest.New`, `mailtest`'s `Next`, and each
+  `TestStore`, `sessiontest`'s, `cachetest`'s, `throttletest`'s,
+  `migratetest`'s, `queuetest`'s and `broadcasttest`'s, whose examples
+  are a test's body, compiled and not run: 43 examples run, of 56.
 - **As an app writes them:** in each package's `example_test.go`, an
   external test package, `package tug_test`, so an example has the
   import path and the exported API alone, as an app does, and
@@ -7467,17 +7476,19 @@ changes. To be released as v1.9.1.
 - **Nothing that changes from run to run:** an example prints a status,
   a body, a header or a value's shape, and never a time, a nonce, a
   random ID or what's made from one, so `go test` holds it every time.
-- **Each package held to one:** a test in package tug lists the
-  packages outside `internal/`, and fails for one with no example, as
+- **Each package held to one:** `TestEachPackageHasAnExample`, in
+  package tug, walks the module for its packages outside `internal/`,
+  `cmd/` and `examples/`, and fails for one without an `example_test.go`
+  of the external test package with an example in it, as
   `migrations.sha256` holds the released migrations, so a package added
   later has one too.
-- **Tests:** the examples themselves, and the test that each package
-  has one.
+- **Tests:** the examples themselves, run twice over, and the test that
+  each package has one, which fails with a package's examples taken out.
 - **The guide:** its index, that pkg.go.dev has each package's
   documentation and examples that run; CLAUDE.md's conventions, where a
   package's examples are and that they run; and the README, a line.
 
-Choices, to settle before any code:
+Choices made on the way:
 
 - **A patch, v1.9.1:** no API, behaviour or starter changes, which
   gorelease says too, and pkg.go.dev shows a release's own examples, so
@@ -7492,12 +7503,30 @@ Choices, to settle before any code:
 - **External test packages:** an example inside its package could use
   what an app can't, and pkg.go.dev would show it so.
 - **A test helper by a test's body:** `testing.T` has nothing an example
-  can make one with, so an example of `tugtest.New(t, app)` declares the
-  test it would be in, and is compiled.
+  can make one with, so an example of `tugtest.New(t, app)` has a `var t
+  *testing.T`, named for the test it would be in, and is compiled, which
+  an example with no output only is, so its `t` is never nil in a run.
 - **Not `examples/`, `cmd/tug` or `internal/`:** `examples/` are apps,
   which the guide leads through; `cmd/tug` is a command, whose page is
   its doc comment, and [the CLI](cli.md) its guide; `internal/` isn't on
   pkg.go.dev.
+- **`passkeytest`'s run:** the plan had its authenticator take a
+  `*testing.T`, and it takes the site's origin alone, so its example
+  adds a passkey and logs in with it, where it would have been compiled.
+- **The pages' registry, the tests':** a package's examples and its own
+  tests are one test binary, so an example's page can't be a component a
+  test declares with other props, which `tug.Page` panics for:
+  `Articles/Show`, where package tug's tests have `Posts/Show`.
+- **A language by its file:** a catalog answers in English for a
+  language it has no file of, so `Number`'s example loads empty files
+  for the languages it writes in, and names one it hasn't, which is
+  English.
+- **`Log`'s mail, whole:** what it writes has no date or ID, so its
+  example prints it all, where the plan had a few of its lines.
+- **The walk, not `go list`:** the guard reads the module's directories,
+  leaving out a module of its own, as `bench/` and `site/` are, and wants
+  26 packages found at least, so a walk that missed some fails too; `go
+  list` would need the go command as the test runs.
 
 ## Decisions
 
