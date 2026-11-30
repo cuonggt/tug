@@ -7416,7 +7416,7 @@ repository has no `Example` function. M72 adds them to each package an
 app imports, runnable: the few lines of a way in, as an app writes
 them, which `go test` runs and holds to what they print, so a release's
 documentation shows code that works with it. Nothing an app calls
-changes. To be released as v1.9.1.
+changes. Released as v1.9.1.
 
 - **A package's ways in, an example each:**
   - `tug`: an app answering a route, served through `httptest`, the

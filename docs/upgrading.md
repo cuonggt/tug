@@ -233,6 +233,14 @@ files to take from an app made by that release, which `tug upgrade` now
 does; what they say of tug's API, and of migrations, is still for the
 app to do.
 
+### v1.9.1
+
+`go get github.com/cuonggt/tug@v1.9.1`. Nothing an app calls changed
+since v1.9.0, nor what it does: each package's documentation, on
+[pkg.go.dev](https://pkg.go.dev/github.com/cuonggt/tug), has examples of
+its ways in, which run as its tests do. The starters are as they were,
+so `tug upgrade` brings an app nothing.
+
 ### v1.9.0
 
 `go get github.com/cuonggt/tug@v1.9.0`. A session's cookie is written as
