@@ -80,6 +80,7 @@ to 3.11.0, November 2026), written against
 | M71 | Sessions written on change | done   |
 | M72 | Examples on pkg.go.dev     | done   |
 | M73 | An app's own data          | done   |
+| M74 | Accessibility, checked     | later  |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -7638,6 +7639,80 @@ Choices made on the way:
   Databases has how the app reads and writes its table, and the four
   translations, made current, say it too; their indexes list the page
   among the parts, in their words.
+
+## M74 · Accessibility, checked — later
+
+The auth starter's pages are every app's that `tug new -auth` makes, in
+three frontends, and nothing checks that a person who can't see the
+screen, or uses no mouse, can use them: the browser suite drives them by
+their roles and labels, which keeps the forms named, and no more. M74
+has the suite check every page, in each frontend, against WCAG 2.2's A
+and AA rules, by axe-core, the checker browsers' own tools run, and
+fixes what it finds, in all three alike. Nothing of tug's own API
+changes; the fixes are the starters', which `tug upgrade` brings an app.
+To be released as v1.9.2.
+
+- **Every page, checked:** the welcome page, logging in, registering,
+  with a password and with a passkey, a forgotten password and its
+  reset, the page that asks to verify the email, the second factor's,
+  confirming the password, the dashboard, the notifications, each
+  settings page, profile, security, appearance and tokens, and the
+  error page, a 404's.
+- **In light and in dark:** each page twice, the browser's color scheme
+  emulated, as the starters follow it until the appearance page picks
+  one, since a contrast that passes on white can fail on the dark
+  background.
+- **And as they change:** a form with its errors, as a wrong password
+  and a registration that doesn't validate show them; a dialog open,
+  adding a passkey and deleting the account; the user menu open; and a
+  toast shown, as a change says it's saved.
+- **By axe-core, in the suite alone:** `@axe-core/playwright`, a
+  development dependency of `cmd/tug/e2e`, which no app has, run on the
+  page as it is, with WCAG 2.2's A and AA tags, `wcag2a`, `wcag2aa`,
+  `wcag21a`, `wcag21aa`, `wcag22aa`; a check fails on any violation,
+  saying the rule, what it's about, and the elements, as axe has them,
+  for the starter's markup to be fixed.
+- **Fixed in the starters, all three alike:** what the checks find, a
+  name, a contrast, a heading out of order, a landmark, made right in
+  React's, Vue's and Svelte's pages, layouts and components, word for
+  word as the three are kept.
+- **Tests:** `accessibility.spec.ts`, each page and state above in
+  light and dark, in every frontend.
+- **The guide:** Accounts, that the starter's pages are checked; the
+  starter's `AGENTS.md`, that a page added is checked too, by adding it
+  to the spec, and how to run it; and Upgrading, v1.9.2's entry, which
+  says what `tug upgrade` brings.
+
+Choices, to settle before any code:
+
+- **WCAG 2.2, A and AA:** the laws that require accessibility point at
+  WCAG 2.1's AA, as EN 301 549, the European Accessibility Act's, and
+  the ADA's rule for public bodies do, and 2.2's AA is that and a few
+  criteria more, which a page made now should keep; what axe checks of
+  them is the suite's. AAA, and axe's best practices that no criterion
+  requires, stay out, as a page can't keep all of AAA.
+- **axe-core, not a check of tug's own:** it's the engine Chrome's
+  Lighthouse and the browsers' own tools run, kept by Deque, MPL-2.0
+  licensed, and its rules are what auditors check against. It's the
+  suite's, which runs on a developer's machine and in CI, so it's no
+  dependency of tug's or an app's: the convention that tug stays on the
+  standard library is about what a binary carries. Installing it is a
+  download, which the build asks before.
+- **A rule turned off for an element, never for a page:** where a
+  library's markup can't be made to pass, Radix's or bits-ui's, the
+  check leaves that element out, by a selector, with why beside it, and
+  every other rule still runs on it.
+- **The auth starter's pages alone:** the suite makes no plain app, and
+  the plain starter's one page, its home page and form, is the welcome
+  page's kind, by the same components; three more apps for it would
+  double the suite's time.
+- **A patch, v1.9.2:** a page a screen reader can't use is a bug in the
+  starter, as the guide would call it, so its fix is a patch's, and
+  `tug upgrade` merges it into an app's own changes.
+- **Not automated alone:** axe finds about half of what fails WCAG, by
+  its own reckoning; what it can't, as whether a page reads in order
+  with a screen reader, is the starters' to keep by hand, and the guide
+  says so rather than claim a page is accessible.
 
 ## Decisions
 
