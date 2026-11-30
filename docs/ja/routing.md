@@ -17,7 +17,7 @@ func main() {
 }
 ```
 
-`tug new` が作るアプリも同じ形で、そこにページが加わります。[getting-started.md](getting-started.md) と [pages.md](../pages.md) を参照してください。[`examples/api`](../../examples/api/main.go) は、JSON API をまるごと 1 つ実装した例です。
+`tug new` が作るアプリも同じ形で、そこにページが加わります。[getting-started.md](getting-started.md) と [pages.md](pages.md) を参照してください。[`examples/api`](../../examples/api/main.go) は、JSON API をまるごと 1 つ実装した例です。
 
 ## アプリ
 
@@ -40,14 +40,14 @@ app := tug.New(cfg)
 | `ErrorHandler`    | `DefaultErrorHandler` | ハンドラーが返すエラーと、どのルートも受け付けないリクエストの 404 と 405 に応答します。[エラー](#エラー)を参照してください。 |
 | `BodyLimit`       | 32 MiB                | `Bind` が読み込むリクエストボディの最大サイズ。これより大きいものは 413 になります。 |
 | `ShutdownTimeout` | 10 秒                 | SIGINT か SIGTERM を受けた後、`Run` が処理中のリクエストを待つ時間。 |
-| `Inertia`         | なし                  | アプリのページをレンダリングします。[pages.md](../pages.md) を参照してください。 |
-| `ErrorPage`       | なし                  | エラーの表示に使う Inertia のページ。[pages.md](../pages.md) を参照してください。 |
+| `Inertia`         | なし                  | アプリのページをレンダリングします。[pages.md](pages.md) を参照してください。 |
+| `ErrorPage`       | なし                  | エラーの表示に使う Inertia のページ。[pages.md](pages.md) を参照してください。 |
 | `Session`         | なし                  | 訪問者ごとのセッションを保持します。セッションは、フラッシュデータとバリデーションエラーを次のページへ運びます。[forms.md](../forms.md) を参照してください。 |
 | `URL`             | なし                  | `https://example.com` のような、アプリ自身のアドレス。アプリの外へ出るリンクは、これで始まります。[絶対 URL と署名付きリンク](#絶対-url-と署名付きリンク)を参照してください。 |
 | `Keys`            | なし                  | アプリのキー。`SignedURL` が作るリンクの署名に使います。 |
 | `Lang`            | なし：英語            | アプリの言語。tug の文言と `c.T` の文言は、これらの言語で表示されます。[多言語対応](../languages.md)を参照してください。 |
 | `Locale`          | なし                  | アプリがリクエストのために選んだ言語（ユーザーが設定した言語など）。ブラウザーの `Accept-Language` より優先されます。[多言語対応](../languages.md#the-requests-language)を参照してください。 |
-| `DevTools`        | `false`               | ブラウザーのパネルである Inertia の DevTools のために、リクエストごとの記録を残します。`tug dev` がアプリを実行するときのような、開発のための設定です。[pages.md](../pages.md#devtools) を参照してください。 |
+| `DevTools`        | `false`               | ブラウザーのパネルである Inertia の DevTools のために、リクエストごとの記録を残します。`tug dev` がアプリを実行するときのような、開発のための設定です。[pages.md](pages.md#devtools) を参照してください。 |
 
 `ConfigFromEnv` は、待ち受けるアドレスである `ADDR`（`127.0.0.1:8080` など）、それがなければ Cloud Run や Fly.io などのプラットフォームが設定する `PORT`（`PORT=3000` なら `:3000`）、`true` か `1` で `Debug` を有効にする `APP_DEBUG`、アプリのアドレスである `APP_URL`、`TLS` のための、`TLS_CERT` と `TLS_KEY`（証明書のファイル）および `HTTP_ADDR`、`Editor` になる `APP_EDITOR`、そして `tug dev` が設定し、`DevTools` を有効にする `TUG_DEV` を読みます。デフォルトのアドレス `:8080` は、すべてのネットワークインターフェースで待ち受けます。`tug.New` は、スキームとホストからなるものではない `URL` に対してパニックを起こします。`APP_URL` の打ち間違いは、起動の時点でアプリを止めるべきだからです。本番環境での環境変数については、[deployment.md](../deployment.md) に詳しく書かれています。
 
@@ -105,7 +105,7 @@ app.Put("/posts/{id}", update)
 app.Delete("/posts/{id}", destroy)
 ```
 
-`Get`、`Post`、`Put`、`Patch`、`Delete`、`Options` は、それぞれのメソッドのルートを追加し、`Any` はすべてのメソッドのルートを追加します。`Handle(method, path, h)` はメソッドを文字列で受け取り、`""` はすべてのメソッドを表します。`Get` のルートは HEAD リクエストにも応答します。`Query` は `QUERY` メソッドのルートを追加します。`QUERY` は、GET と同じく安全で、データをボディに入れて送るリクエストです。Inertia のクライアントは、クエリ文字列には大きすぎる検索をこれで送ります。その検索のページは、別のルートとして GET も受け付けます（[ページ](../pages.md#a-page-a-query-renders)）。
+`Get`、`Post`、`Put`、`Patch`、`Delete`、`Options` は、それぞれのメソッドのルートを追加し、`Any` はすべてのメソッドのルートを追加します。`Handle(method, path, h)` はメソッドを文字列で受け取り、`""` はすべてのメソッドを表します。`Get` のルートは HEAD リクエストにも応答します。`Query` は `QUERY` メソッドのルートを追加します。`QUERY` は、GET と同じく安全で、データをボディに入れて送るリクエストです。Inertia のクライアントは、クエリ文字列には大きすぎる検索をこれで送ります。その検索のページは、別のルートとして GET も受け付けます（[ページ](pages.md#query-がレンダリングするページ)）。
 
 パスは `ServeMux` のパターンです。`{id}` はパスの 1 セグメントにあたります。`/posts/{id}` は `/posts/42` を受け付け、`c.Param("id")` は `"42"` になります。末尾の `{path...}` は、パスの残り全体にあたります。`/files/{path...}` は `/files/docs/a.txt` を受け付け、`c.Param("path")` は `"docs/a.txt"` になります。2 つのルートが同じリクエストを受け付けるときは、より具体的なほうが優先されます。`/posts/{id}` より `/posts/latest` が優先される、といった具合です。
 
@@ -309,7 +309,7 @@ func show(c *tug.Ctx) error {
 
 `c.Redirect(to)` は、クライアントを別の URL へ送ります。GET か HEAD の後なら 302 Found、それ以外の後なら 303 See Other です。303 なら、ブラウザーも Inertia も、PUT、PATCH、DELETE の後に GET でたどります。302 では、同じメソッドが繰り返されることがあります。`c.RedirectRoute(name, params...)` は名前付きルートへリダイレクトします。`c.RedirectBack()` は、`Referer` が示すリクエストの送り元のページがこのアプリのページならそこへ、そうでなければ `/` へリダイレクトします。`Referer` はどのサイトでも名乗れるからです。これは、複数のページにあるフォームのためのもので、認証スターターの「send the link again」のように、フォームを送信したページへ戻ります。
 
-`Ctx` には、ページのための `Inertia` や `Location` など（[pages.md](../pages.md)）と、フォームのための `BindValid`、`Session`、`Flash` など（[forms.md](../forms.md)）もあります。
+`Ctx` には、ページのための `Inertia` や `Location` など（[pages.md](pages.md)）と、フォームのための `BindValid`、`Session`、`Flash` など（[forms.md](../forms.md)）もあります。
 
 ### ファイルとダウンロード
 
@@ -366,14 +366,14 @@ app.Get("/imports/{id}/progress", func(c *tug.Ctx) error {
 })
 ```
 
-`c.Events(fn)` はサーバー送信イベントを送ります。ページはそれを、ブラウザーの `EventSource` で読みます（[ページ](../pages.md#downloads-and-events)）。インポートの進み具合や、ページが表示すべき変化などです。`fn` は各イベントを `tug.Event` として送ります。ページが待ち受ける `Name`、`ID`、そしてページが `JSON.parse` で読む、JSON にした `Data` です。改行を含む名前や ID、JSON にできないデータは `send` のエラーになり、送られません。
+`c.Events(fn)` はサーバー送信イベントを送ります。ページはそれを、ブラウザーの `EventSource` で読みます（[ページ](pages.md#ダウンロードとイベント)）。インポートの進み具合や、ページが表示すべき変化などです。`fn` は各イベントを `tug.Event` として送ります。ページが待ち受ける `Name`、`ID`、そしてページが `JSON.parse` で読む、JSON にした `Data` です。改行を含む名前や ID、JSON にできないデータは `send` のエラーになり、送られません。
 
 - ストリームは `fn` が続く間だけ続きます。`fn` のコンテキストは、クライアントが去ったときと、アプリがシャットダウンするときに終了します。`Serve` は処理中のリクエストを待つので、ストリームが続くとシャットダウンが進まないからです。コンテキストが終了すると、`send` は失敗します。
 - `EventSource` は、アプリのシャットダウンによるものも含めて、ストリームが終わると、動いているインスタンスにもう一度接続し、最後のイベントの ID を `Last-Event-ID` で送ります。これは `c.Request().Header` にあり、アプリはそこから続けられます。待っていたものを受け取ったページは、`EventSource` を閉じます。
 - 静かなストリームは、20 秒ごとにコメントを送ります。ブラウザーはこれを読み飛ばしますが、1 分間何も流れない接続を閉じる、アプリの前段のプロキシは、これで接続を閉じずにおきます。ストリームには `Cache-Control: no-cache` と、nginx がイベントを溜め込まないよう `X-Accel-Buffering: no` が付きます。
 - レスポンスはすでに始まっているので、`fn` のエラーはログに書かれます。クライアントが去ったことや、アプリのシャットダウンはエラーではありません。
 - イベントはそのインスタンスだけのものです。あるインスタンスにつながったページには、別のインスタンスのイベントは届きません。`broadcast` パッケージは、どのインスタンスにつながっていても、チャンネルを購読しているすべてのページにイベントを送ります（[ブロードキャスト](../broadcasting.md)）。
-- ページのライブ props は、tug gen が書き出すトランスポートを使い、イベントのルートをそのパスで購読します。クライアントは、ライブ props が指定するイベントが届くと、それらを再読み込みします（[ページ](../pages.md#live-props)）。
+- ページのライブ props は、tug gen が書き出すトランスポートを使い、イベントのルートをそのパスで購読します。クライアントは、ライブ props が指定するイベントが届くと、それらを再読み込みします（[ページ](pages.md#ライブ-props)）。
 
 ## バインド
 
@@ -449,7 +449,7 @@ return &tug.HTTPError{Code: http.StatusBadGateway, Message: "the payment service
 - ボディは、API クライアントのように、リクエストの `Accept` ヘッダーが JSON を最優先で求めていれば `{"message":"post not found"}` という JSON、そうでなければプレーンテキストです。
 - レスポンスが始まった後のエラーは、レスポンスを変えられません。エラーはログに書かれ、レスポンスは始まったとおりに送られます。
 - `BindValid` の `validate.Errors` はフォームに戻されるか、API クライアントには 422 として返されます。[forms.md](../forms.md) を参照してください。
-- `Config.ErrorPage` が設定されていれば、`Debug` がサーバーエラーの詳細を表示している場合を除いて、ブラウザーと Inertia のクライアントには、エラーが Inertia のページとして表示されます。[pages.md](../pages.md) を参照してください。
+- `Config.ErrorPage` が設定されていれば、`Debug` がサーバーエラーの詳細を表示している場合を除いて、ブラウザーと Inertia のクライアントには、エラーが Inertia のページとして表示されます。[pages.md](pages.md) を参照してください。
 
 独自の `ErrorHandler` は、これらすべてと、どのルートも受け付けないリクエストの 404 と 405 を、`*HTTPError` として受け取ります。自分のエラーは自分で処理し、残りは `DefaultErrorHandler` に渡します。
 

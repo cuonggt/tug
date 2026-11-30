@@ -82,7 +82,7 @@ to 3.11.0, November 2026), written against
 | M73 | An app's own data          | done   |
 | M74 | Accessibility, checked     | done   |
 | M75 | Routing, in four languages | done   |
-| M76 | Pages, in four languages   | later  |
+| M76 | Pages, in four languages   | done   |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -7831,7 +7831,7 @@ Choices made on the way:
   handlers, in each language; the Spanish is Enrutamiento, as Rutas is
   the page's section on routes.
 
-## M76 · Pages, in four languages — later
+## M76 · Pages, in four languages — done
 
 The website is in English, Spanish, Japanese, Vietnamese and Simplified
 Chinese, and in the four, the guide is its index, Getting started and
@@ -7844,16 +7844,27 @@ changes, so there's no release: the guide is published from main.
 - **The page, in each language:** `docs/es/pages.md`, `docs/ja/pages.md`,
   `docs/vi/pages.md` and `docs/zh-CN/pages.md`, each starting with the
   comment that says which English it was made from, `<!-- translated
-  from docs/pages.md at ... -->`: its prose, its headings, and the
-  comments in its code in the language, the root template's among them;
-  its code, names, paths, commands and output as they are, and what tug
-  says in English, in quotes, as Routing's translations have it.
+  from docs/pages.md at 6ae0901e9d41 -->`: its prose, its headings, and
+  the comments in its code in the language, thirteen lines of them;
+  twenty-three headings and twenty-nine blocks of code each, as the
+  English has, its code, names, paths, commands and output as they are,
+  and what tug or an app says in English, in quotes, "Internal Server
+  Error", and a pager's "Previous" and "Next", which are Laravel's keys'
+  values, as Routing's translations have it.
 - **Each language's words, as its pages have them:** the terms the
   index, Getting started and Routing use, a page, a prop, a handler, the
   root template, live props and the rest, the same in the new page, so a
   reader meets one word for one thing; and a word each for what they
-  hadn't needed, a deferred prop, a merged one, a once prop, a partial
-  reload, history encryption, for the pages after it to keep.
+  hadn't needed, a merged prop, a once prop, a partial reload, a full
+  visit, scrolling, history encryption, for the pages after it to keep.
+  Each language left `Props`, `Vite` and `DevTools` as headings in
+  English, so their anchors are the English's, and `head` as the
+  element's name, Spanish because a `cabecera` is an HTTP header
+  already; Vietnamese keeps a cursor a `cursor`, as a `con trỏ` is a
+  pointer in its Routing; and where the English says both paginator and
+  pager, Japanese, Vietnamese and Chinese have a word for each, the
+  thing that pages and the links a page draws, while Spanish has one for
+  the two.
 - **Its links, where they lead on GitHub:** a link to a page that isn't
   translated goes to the English, `../forms.md#...`, by its English
   heading; its three to Routing, to the language's own, `routing.md`,
@@ -7861,21 +7872,25 @@ changes, so there's no release: the guide is published from main.
   them; the page's links to its own headings, by their translated
   anchors; and the example's file, `../../examples/inertia/main.go`.
 - **The links into it, in each language:** the index's, Getting
-  started's and Routing's eleven links to Pages, which go to the English
-  now, `../pages.md`, to the new page, `pages.md`, and Routing's four to
-  a heading of it, live props, a page a `QUERY` renders, downloads and
-  events, and DevTools, to the same heading of the translation. The
-  English pages' links to Pages' headings, shown in a language, go on to
-  the English, as M75 had the site do.
+  started's and Routing's eleven links to Pages, which went to the
+  English, `../pages.md`, now to the new page, `pages.md`, and Routing's
+  four to a heading of it, live props, a page a `QUERY` renders,
+  downloads and events, and DevTools, to the same heading of the
+  translation, `pages.md#ライブ-props` and the rest, by the heading in its
+  place among the page's, which a translation keeps. The English pages'
+  twenty-six links to Pages' headings, shown in a language, go on to the
+  English, as M75 had the site do, so the site needed no change.
 - **Tests:** the site's check, each link and heading of the four, their
   links to what isn't translated and to the English of what is, and
-  every translation current; and each page compared with the English,
-  section by section, by a script: its headings, its code line by line
-  but for the comments, and each section's inline code, links,
-  paragraphs, list items and table rows; and sections of each read
-  against the English.
+  every translation current, with no problem and no note; and each page
+  compared with the English, section by section, by a script: its
+  headings, its code line by line but for the comments, and each
+  section's inline code, links, paragraphs, list items and table rows,
+  which found nothing left out; and sections of each read against the
+  English, among them the shared props, a page's head, the nonce a
+  script is run by, and live props' cookie, which found nothing wrong.
 
-Choices, to settle before any code:
+Choices made on the way:
 
 - **Pages next:** the part a reader comes to after Routing, where the
   handlers' pages begin; the parts after it follow, a page a milestone,
@@ -7887,7 +7902,16 @@ Choices, to settle before any code:
 - **A translation links to a translation:** once Pages is translated, a
   link of Routing's or Getting started's to the English Pages is one the
   site's check refuses, so each goes to the language's own page, at the
-  same section, by its heading as that page has it.
+  same section, by its heading as that page has it. The anchors are
+  worked out from the heading's place among the page's, which a
+  translation keeps, so they needn't be read off the page by hand; the
+  four translators each named the same ones.
+- **The English left as it is:** three of its prose lines run past the
+  file's own width, 120, 80 and 77 columns, from an edit that didn't
+  rewrap. Rewrapping them changes nothing a reader sees but changes the
+  page's blob, which every translation names, so all four would say they
+  may be out of date until their comments were bumped with it; it waits
+  for a change to the page's words.
 - **No release:** the guide is published from main, so the pages are on
   the website once pushed.
 

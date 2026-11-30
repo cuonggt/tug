@@ -17,7 +17,7 @@ func main() {
 }
 ```
 
-`tug new` 创建的应用也是这个结构，只是多了页面：见[快速上手](getting-started.md)和[页面](../pages.md)。[`examples/api`](../../examples/api/main.go) 是一个完整的 JSON API。
+`tug new` 创建的应用也是这个结构，只是多了页面：见[快速上手](getting-started.md)和[页面](pages.md)。[`examples/api`](../../examples/api/main.go) 是一个完整的 JSON API。
 
 ## 应用
 
@@ -40,14 +40,14 @@ app := tug.New(cfg)
 | `ErrorHandler`    | `DefaultErrorHandler` | 回应处理函数返回的错误，以及没有路由匹配的请求所得到的 404 和 405。见[错误](#错误)。 |
 | `BodyLimit`       | 32 MiB                | `Bind` 读取的请求体的最大大小；更大的请求体会得到 413。 |
 | `ShutdownTimeout` | 10 秒                 | 收到 SIGINT 或 SIGTERM 后，`Run` 等待正在处理的请求的时长。 |
-| `Inertia`         | 无                    | 渲染应用的页面。见[页面](../pages.md)。 |
-| `ErrorPage`       | 无                    | 用来显示错误的 Inertia 页面。见[页面](../pages.md)。 |
+| `Inertia`         | 无                    | 渲染应用的页面。见[页面](pages.md)。 |
+| `ErrorPage`       | 无                    | 用来显示错误的 Inertia 页面。见[页面](pages.md)。 |
 | `Session`         | 无                    | 保存每个访客的会话，flash 数据和验证错误靠它带到下一个页面。见[表单与会话](../forms.md)。 |
 | `URL`             | 无                    | 应用自己的地址，例如 `https://example.com`，用在应用之外的链接都以它开头。见[绝对链接与签名链接](#绝对链接与签名链接)。 |
 | `Keys`            | 无                    | 应用的密钥，用来为 `SignedURL` 生成的链接签名。 |
 | `Lang`            | 无：英语              | 应用的语言，tug 的文字和 `c.T` 都用这些语言显示。见[多语言](../languages.md)。 |
 | `Locale`          | 无                    | 应用为某个请求选定的语言，例如用户自己的语言，优先于浏览器的 `Accept-Language`。见[多语言](../languages.md#the-requests-language)。 |
-| `DevTools`        | `false`               | 为 Inertia 的 DevTools（浏览器中的一个面板）记录每个请求的条目。它用于开发，`tug dev` 运行应用时就会开启它。见[页面](../pages.md#devtools)。 |
+| `DevTools`        | `false`               | 为 Inertia 的 DevTools（浏览器中的一个面板）记录每个请求的条目。它用于开发，`tug dev` 运行应用时就会开启它。见[页面](pages.md#devtools)。 |
 
 `ConfigFromEnv` 读取这些变量：`ADDR`，要监听的地址，例如 `127.0.0.1:8080`；没有它时读取 `PORT`，Cloud Run 和 Fly.io 等平台会设置它，所以 `PORT=3000` 就是 `:3000`；`APP_DEBUG`，为 `true` 或 `1` 时开启 `Debug`；`APP_URL`，应用的地址；`TLS_CERT` 和 `TLS_KEY`，即证书的文件，以及 `HTTP_ADDR`，三者用于 `TLS`；`APP_EDITOR`，即 `Editor`；还有 `TUG_DEV`，由 `tug dev` 设置，它会开启 `DevTools`。默认地址 `:8080` 会监听所有网络接口。`URL` 不是由协议和主机组成时，`tug.New` 会 panic，因为写错的 `APP_URL` 应该在应用启动时就让它停下来。关于生产环境中的环境变量，详见[部署](../deployment.md)。
 
@@ -105,7 +105,7 @@ app.Put("/posts/{id}", update)
 app.Delete("/posts/{id}", destroy)
 ```
 
-`Get`、`Post`、`Put`、`Patch`、`Delete` 和 `Options` 为各自的方法添加路由，`Any` 则添加一条接收所有方法的路由。`Handle(method, path, h)` 以字符串形式接收方法，其中 `""` 表示所有方法。`Get` 路由也会响应 HEAD 请求。`Query` 添加一条 `QUERY` 方法的路由：这种请求和 GET 一样安全，只是数据放在请求体中，Inertia 的客户端就用它发送大到放不进查询字符串的搜索；这样的页面也接收 GET，那是它自己的另一条路由（见[页面](../pages.md#a-page-a-query-renders)）。
+`Get`、`Post`、`Put`、`Patch`、`Delete` 和 `Options` 为各自的方法添加路由，`Any` 则添加一条接收所有方法的路由。`Handle(method, path, h)` 以字符串形式接收方法，其中 `""` 表示所有方法。`Get` 路由也会响应 HEAD 请求。`Query` 添加一条 `QUERY` 方法的路由：这种请求和 GET 一样安全，只是数据放在请求体中，Inertia 的客户端就用它发送大到放不进查询字符串的搜索；这样的页面也接收 GET，那是它自己的另一条路由（见[页面](pages.md#由-query-渲染的页面)）。
 
 路径是 `ServeMux` 的模式。`{id}` 是一个路径段：`/posts/{id}` 匹配 `/posts/42`，`c.Param("id")` 为 `"42"`。放在末尾的 `{path...}` 是路径的其余部分：`/files/{path...}` 匹配 `/files/docs/a.txt`，`c.Param("path")` 为 `"docs/a.txt"`。两条路由都匹配一个请求时，更具体的那条胜出：`/posts/latest` 胜过 `/posts/{id}`。
 
@@ -309,7 +309,7 @@ func show(c *tug.Ctx) error {
 
 `c.Redirect(to)` 把客户端送往另一个 URL：GET 或 HEAD 之后用 302 Found，其他请求之后用 303 See Other。303 会让浏览器和 Inertia 在 PUT、PATCH 或 DELETE 之后改用 GET 跟随重定向，而 302 可能会重复原来的方法。`c.RedirectRoute(name, params...)` 重定向到一个命名路由；`c.RedirectBack()` 按 `Referer` 重定向回请求所来自的页面，前提是那是本应用的页面，否则重定向到 `/`，因为 `Referer` 可以是任何网站。它适用于出现在多个页面上的表单，表单从哪个页面发出就回到哪个页面，认证脚手架的“重新发送链接”就是这样。
 
-`Ctx` 还有更多用于页面的方法，例如 `Inertia` 和 `Location`，见[页面](../pages.md)；以及用于表单的方法，例如 `BindValid`、`Session` 和 `Flash`，见[表单与会话](../forms.md)。
+`Ctx` 还有更多用于页面的方法，例如 `Inertia` 和 `Location`，见[页面](pages.md)；以及用于表单的方法，例如 `BindValid`、`Session` 和 `Flash`，见[表单与会话](../forms.md)。
 
 ### 文件与下载
 
@@ -366,14 +366,14 @@ app.Get("/imports/{id}/progress", func(c *tug.Ctx) error {
 })
 ```
 
-`c.Events(fn)` 发送服务器发送事件（server-sent events），页面用浏览器的 `EventSource` 读取它们（见[页面](../pages.md#downloads-and-events)）：比如导入的进度，或者页面应该显示的变化。`fn` 逐个发送事件，每个事件是一个 `tug.Event`：它的 `Name`，页面监听的就是这个名字；它的 `ID`；以及它的 `Data`，以 JSON 发送，页面用 `JSON.parse` 读取。带换行符的名字或 ID，或者 JSON 无法表示的数据，都会成为 `send` 的错误，不会被发送。
+`c.Events(fn)` 发送服务器发送事件（server-sent events），页面用浏览器的 `EventSource` 读取它们（见[页面](pages.md#下载与事件)）：比如导入的进度，或者页面应该显示的变化。`fn` 逐个发送事件，每个事件是一个 `tug.Event`：它的 `Name`，页面监听的就是这个名字；它的 `ID`；以及它的 `Data`，以 JSON 发送，页面用 `JSON.parse` 读取。带换行符的名字或 ID，或者 JSON 无法表示的数据，都会成为 `send` 的错误，不会被发送。
 
 - 流持续的时间与 `fn` 相同。客户端离开时，以及应用关闭时，`fn` 的上下文都会结束，后者是因为 `Serve` 要等待正在处理的请求，而流会拖住它；上下文结束后，`send` 就会失败。
 - 流结束时（包括因应用关闭而结束），`EventSource` 会重新连接到一个正在运行的实例，并在 `Last-Event-ID` 中发送最后一个事件的 ID，`c.Request().Header` 中就有它，应用可以从那里接着发。已经等到所需内容的页面，会关闭它的 `EventSource`。
 - 安静的流每 20 秒发送一条注释，浏览器会忽略它；这样，应用前面那些会关闭一分钟内毫无数据的连接的代理，就不会关闭这个流。流带有 `Cache-Control: no-cache` 和 `X-Accel-Buffering: no`，所以 nginx 不会把事件扣下不发。
 - `fn` 的错误会记录到日志中，因为此时响应已经开始；客户端离开或应用关闭都不算错误。
 - 事件只属于本实例：一个实例上的页面，收不到另一个实例上的事件。`broadcast` 包会把事件发给关注某个频道的每个页面，无论页面连在哪个实例上（见[广播](../broadcasting.md)）。
-- 页面的实时 props 借助 tug gen 写出的传输层，按路径关注一条事件路由；它们指定的事件到来时，客户端会重新加载它们（见[页面](../pages.md#live-props)）。
+- 页面的实时 props 借助 tug gen 写出的传输层，按路径关注一条事件路由；它们指定的事件到来时，客户端会重新加载它们（见[页面](pages.md#实时-props)）。
 
 ## 请求绑定
 
@@ -449,7 +449,7 @@ return &tug.HTTPError{Code: http.StatusBadGateway, Message: "the payment service
 - 当请求的 `Accept` 请求头把 JSON 放在首位时（API 客户端就是这样），响应体是 JSON，即 `{"message":"post not found"}`；否则是纯文本。
 - 响应开始发送之后出现的错误无法再改变它：错误会被记录到日志中，响应则按开始时的样子发出。
 - `BindValid` 的 `validate.Errors` 会回到表单，或者以 422 返回给 API 客户端。见[表单与会话](../forms.md)。
-- 设置了 `Config.ErrorPage` 时，浏览器和 Inertia 的客户端看到的错误是一个 Inertia 页面，除非 `Debug` 正在显示服务器错误的详细信息。见[页面](../pages.md)。
+- 设置了 `Config.ErrorPage` 时，浏览器和 Inertia 的客户端看到的错误是一个 Inertia 页面，除非 `Debug` 正在显示服务器错误的详细信息。见[页面](pages.md)。
 
 你自己的 `ErrorHandler` 会收到所有这些错误，以及没有路由匹配的请求的 404 和 405，它们都是 `*HTTPError`。处理属于你自己的错误，把其余的交给 `DefaultErrorHandler`：
 

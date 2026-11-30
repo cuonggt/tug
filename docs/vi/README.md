@@ -17,7 +17,7 @@ như các bài kiểm thử của nó.
    và liên kết có chữ ký, nhóm route, middleware, trong đó có header bảo
    mật, route đã trả lời request, địa chỉ của client khi đứng sau proxy,
    `Ctx`, tệp, tải xuống, stream và sự kiện, bind request, và lỗi.
-3. [Trang](../pages.md): trang Inertia và props của chúng, template gốc và
+3. [Trang](pages.md): trang Inertia và props của chúng, template gốc và
    nonce của nó, props được tính sau, props dùng chung, chuyển hướng, tải
    xuống và sự kiện trên một trang, trang lỗi, Vite và DevTools của
    Inertia.

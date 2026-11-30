@@ -459,7 +459,7 @@ trong [Triển khai](../deployment.md): image, biến môi trường và proxy.
 
 - [Định tuyến và handler](routing.md): route, nhóm route, middleware,
   `Ctx`, bind request và lỗi.
-- [Trang](../pages.md): props và các loại prop, props dùng chung, chuyển
+- [Trang](pages.md): props và các loại prop, props dùng chung, chuyển
   hướng, trang lỗi và Vite.
 - [Form và session](../forms.md): kiểm tra hợp lệ, Precognition, flash,
   session và CSRF.

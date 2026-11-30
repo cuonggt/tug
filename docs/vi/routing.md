@@ -21,7 +21,7 @@ func main() {
 
 Một ứng dụng do `tug new` tạo ra cũng có dạng như vậy, kèm thêm các
 trang: xem [getting-started.md](getting-started.md) và
-[pages.md](../pages.md). [`examples/api`](../../examples/api/main.go) là
+[pages.md](pages.md). [`examples/api`](../../examples/api/main.go) là
 một JSON API hoàn chỉnh.
 
 ## Ứng dụng
@@ -48,14 +48,14 @@ Mỗi trường đều có giá trị mặc định, nên một `Config` rỗng 
 | `ErrorHandler`    | `DefaultErrorHandler` | Trả lời các lỗi mà handler trả về, cùng các lỗi 404 và 405 của những request không route nào nhận. Xem [Lỗi](#lỗi). |
 | `BodyLimit`       | 32 MiB                | Body lớn nhất của request mà `Bind` đọc; một body lớn hơn là lỗi 413. |
 | `ShutdownTimeout` | 10 giây               | Thời gian `Run` chờ các request đang xử lý sau SIGINT hoặc SIGTERM. |
-| `Inertia`         | không có              | Render các trang của ứng dụng. Xem [pages.md](../pages.md). |
-| `ErrorPage`       | không có              | Trang Inertia dùng để hiện lỗi. Xem [pages.md](../pages.md). |
+| `Inertia`         | không có              | Render các trang của ứng dụng. Xem [pages.md](pages.md). |
+| `ErrorPage`       | không có              | Trang Inertia dùng để hiện lỗi. Xem [pages.md](pages.md). |
 | `Session`         | không có              | Giữ session của từng người truy cập, thứ mang dữ liệu flash và lỗi kiểm tra hợp lệ sang trang tiếp theo. Xem [forms.md](../forms.md). |
 | `URL`             | không có              | Địa chỉ của chính ứng dụng, như `https://example.com`, phần mở đầu của những liên kết dùng bên ngoài ứng dụng. Xem [Liên kết tuyệt đối và liên kết có chữ ký](#liên-kết-tuyệt-đối-và-liên-kết-có-chữ-ký). |
 | `Keys`            | không có              | Các khóa của ứng dụng, dùng để ký những liên kết mà `SignedURL` tạo ra. |
 | `Lang`            | không có: tiếng Anh   | Các ngôn ngữ của ứng dụng, ngôn ngữ của những gì tug nói và của `c.T`. Xem [Đa ngôn ngữ](../languages.md). |
 | `Locale`          | không có              | Ngôn ngữ mà ứng dụng đã chọn cho một request, như ngôn ngữ của một người dùng, được ưu tiên trước `Accept-Language` của trình duyệt. Xem [Đa ngôn ngữ](../languages.md#the-requests-language). |
-| `DevTools`        | `false`               | Giữ một bản ghi của mỗi request cho DevTools của Inertia, một panel của trình duyệt. Nó dành cho lúc phát triển, khi `tug dev` chạy ứng dụng. Xem [pages.md](../pages.md#devtools). |
+| `DevTools`        | `false`               | Giữ một bản ghi của mỗi request cho DevTools của Inertia, một panel của trình duyệt. Nó dành cho lúc phát triển, khi `tug dev` chạy ứng dụng. Xem [pages.md](pages.md#devtools). |
 
 `ConfigFromEnv` đọc `ADDR`, địa chỉ để lắng nghe, chẳng hạn
 `127.0.0.1:8080`; nếu không có thì đọc `PORT`, do các nền tảng như Cloud
@@ -182,7 +182,7 @@ mọi method. Một route `Get` cũng trả lời các request HEAD. `Query` th�
 một route của method `QUERY`, một request an toàn như GET nhưng có dữ
 liệu nằm trong body, như khi client của Inertia gửi một tìm kiếm quá lớn
 so với một query string, và trang của nó cũng nhận GET, qua một route
-riêng ([Trang](../pages.md#a-page-a-query-renders)).
+riêng ([Trang](pages.md#trang-do-một-query-render)).
 
 Đường dẫn là các pattern của `ServeMux`. `{id}` là một đoạn đường dẫn:
 `/posts/{id}` nhận `/posts/42`, và `c.Param("id")` là `"42"`.
@@ -636,7 +636,7 @@ trên nhiều trang, cần quay về đúng trang mà nó được gửi từ đ
 "send the link again" của starter auth.
 
 Một `Ctx` còn có thêm các phương thức cho trang, như `Inertia` và
-`Location`, trong [pages.md](../pages.md), và cho form, như `BindValid`,
+`Location`, trong [pages.md](pages.md), và cho form, như `BindValid`,
 `Session` và `Flash`, trong [forms.md](../forms.md).
 
 ### Tệp và tải xuống
@@ -732,7 +732,7 @@ app.Get("/imports/{id}/progress", func(c *tug.Ctx) error {
 ```
 
 `c.Events(fn)` gửi server-sent events, mà một trang đọc bằng
-`EventSource` của trình duyệt ([Trang](../pages.md#downloads-and-events)):
+`EventSource` của trình duyệt ([Trang](pages.md#tải-xuống-và-sự-kiện)):
 tiến độ của một lần nhập dữ liệu, hay một thay đổi mà trang nên hiện ra.
 `fn` gửi từng sự kiện, một `tug.Event`: `Name` của nó, thứ mà trang lắng
 nghe, `ID` của nó, và `Data` của nó, dưới dạng JSON, mà trang đọc bằng
@@ -762,7 +762,7 @@ không chứa được, là lỗi của `send`, và không được gửi đi.
 - Live props của một trang theo dõi một route sự kiện qua đường dẫn của
   route đó, bằng lớp truyền tải mà tug gen sinh ra, và client tải lại
   chúng khi những sự kiện mà chúng chỉ định đến
-  ([Trang](../pages.md#live-props)).
+  ([Trang](pages.md#live-props)).
 
 ## Bind request
 
@@ -926,7 +926,7 @@ net/http để chủ động bỏ một phản hồi, thì không được recov
   dưới dạng lỗi 422. Xem [forms.md](../forms.md).
 - Khi `Config.ErrorPage` được đặt, trình duyệt và client của Inertia thấy
   lỗi dưới dạng một trang Inertia, trừ khi `Debug` đang hiện chi tiết của
-  một lỗi máy chủ. Xem [pages.md](../pages.md).
+  một lỗi máy chủ. Xem [pages.md](pages.md).
 
 Một `ErrorHandler` của riêng bạn nhận tất cả những lỗi này, cùng các lỗi
 404 và 405 của những request không route nào nhận, dưới dạng

@@ -18,7 +18,7 @@ sus pruebas.
    cabeceras de seguridad, la ruta que respondió, la dirección del cliente
    detrás de un proxy, `Ctx`, archivos, descargas, streams y eventos, el
    binding de peticiones y los errores.
-3. [Páginas](../pages.md): las páginas de Inertia y sus props, la plantilla
+3. [Páginas](pages.md): las páginas de Inertia y sus props, la plantilla
    raíz y su nonce, las props que se calculan más tarde, las props
    compartidas, las redirecciones, las descargas y los eventos en una
    página, las páginas de error, Vite y las DevTools de Inertia.

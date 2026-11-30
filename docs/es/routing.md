@@ -22,7 +22,7 @@ func main() {
 
 Una aplicación creada con `tug new` tiene la misma forma, con páginas:
 consulta [getting-started.md](getting-started.md) y
-[pages.md](../pages.md). [`examples/api`](../../examples/api/main.go) es
+[pages.md](pages.md). [`examples/api`](../../examples/api/main.go) es
 una API JSON completa.
 
 ## La aplicación
@@ -49,14 +49,14 @@ funciona:
 | `ErrorHandler`    | `DefaultErrorHandler` | Responde a los errores que devuelven los handlers, y a los 404 y 405 de las peticiones que no acepta ninguna ruta. Consulta [Errores](#errores). |
 | `BodyLimit`       | 32 MiB                | El cuerpo de petición más grande que lee `Bind`; uno mayor es un 413. |
 | `ShutdownTimeout` | 10 segundos           | Cuánto espera `Run` a las peticiones en curso después de SIGINT o SIGTERM. |
-| `Inertia`         | ninguno               | Renderiza las páginas de la aplicación. Consulta [pages.md](../pages.md). |
-| `ErrorPage`       | ninguno               | La página de Inertia con la que se muestran los errores. Consulta [pages.md](../pages.md). |
+| `Inertia`         | ninguno               | Renderiza las páginas de la aplicación. Consulta [pages.md](pages.md). |
+| `ErrorPage`       | ninguno               | La página de Inertia con la que se muestran los errores. Consulta [pages.md](pages.md). |
 | `Session`         | ninguno               | Guarda la sesión de cada visitante, que lleva los datos flash y los errores de validación a la página siguiente. Consulta [forms.md](../forms.md). |
 | `URL`             | ninguno               | La dirección propia de la aplicación, como `https://example.com`, con la que empiezan los enlaces que salen de la aplicación. Consulta [Enlaces absolutos y firmados](#enlaces-absolutos-y-firmados). |
 | `Keys`            | ninguno               | Las claves de la aplicación, que firman los enlaces que crea `SignedURL`. |
 | `Lang`            | ninguno: inglés       | Los idiomas de la aplicación, en los que se dicen los textos de tug y los de `c.T`. Consulta [Idiomas](../languages.md). |
 | `Locale`          | ninguno               | El idioma que la aplicación ha elegido para una petición, como el de un usuario, antes que el `Accept-Language` del navegador. Consulta [Idiomas](../languages.md#the-requests-language). |
-| `DevTools`        | `false`               | Guarda una entrada de cada petición para las DevTools de Inertia, un panel del navegador. Es para desarrollo, como cuando `tug dev` ejecuta la aplicación. Consulta [pages.md](../pages.md#devtools). |
+| `DevTools`        | `false`               | Guarda una entrada de cada petición para las DevTools de Inertia, un panel del navegador. Es para desarrollo, como cuando `tug dev` ejecuta la aplicación. Consulta [pages.md](pages.md#devtools). |
 
 `ConfigFromEnv` lee `ADDR`, la dirección en la que escuchar, como
 `127.0.0.1:8080`; o si no, `PORT`, que definen plataformas como Cloud Run
@@ -185,7 +185,7 @@ recibe el método como string, donde `""` es todos los métodos. Una ruta
 método `QUERY`, una petición tan segura como un GET cuyos datos van en su
 cuerpo, como envía el cliente de Inertia una búsqueda demasiado grande
 para una query string, cuya página acepta también un GET, en una ruta
-propia ([Páginas](../pages.md#a-page-a-query-renders)).
+propia ([Páginas](pages.md#una-página-que-renderiza-un-query)).
 
 Los paths son patrones de `ServeMux`. `{id}` es un segmento: `/posts/{id}`
 acepta `/posts/42`, y `c.Param("id")` es `"42"`. `{path...}`, al final, es
@@ -651,7 +651,7 @@ que se envió, como hace el "send the link again" del kit de inicio de
 autenticación.
 
 Un `Ctx` tiene más para las páginas, como `Inertia` y `Location`, en
-[pages.md](../pages.md), y para los formularios, como `BindValid`,
+[pages.md](pages.md), y para los formularios, como `BindValid`,
 `Session` y `Flash`, en [forms.md](../forms.md).
 
 ### Archivos y descargas
@@ -749,7 +749,7 @@ app.Get("/imports/{id}/progress", func(c *tug.Ctx) error {
 ```
 
 `c.Events(fn)` envía server-sent events, que una página lee con el
-`EventSource` del navegador ([Páginas](../pages.md#downloads-and-events)):
+`EventSource` del navegador ([Páginas](pages.md#descargas-y-eventos)):
 el progreso de una importación, o un cambio que una página debe mostrar.
 `fn` envía cada uno, un `tug.Event`: su `Name`, que escucha la página, su
 `ID` y su `Data`, como JSON, que la página lee con `JSON.parse`. Un nombre
@@ -778,7 +778,7 @@ un error de `send`, y no se envía.
   ([Difusión de eventos](../broadcasting.md)).
 - Las props en vivo de una página siguen una ruta de eventos por su path,
   con el transporte que escribe tug gen, y el cliente las recarga a medida
-  que llegan los eventos que nombran ([Páginas](../pages.md#live-props)).
+  que llegan los eventos que nombran ([Páginas](pages.md#props-en-vivo)).
 
 ## Binding
 
@@ -946,7 +946,7 @@ respuesta a propósito, no se recupera.
 - Con `Config.ErrorPage` definido, los navegadores y el cliente de Inertia
   ven los errores como una página de Inertia, salvo que `Debug` esté
   mostrando los detalles de un error del servidor. Consulta
-  [pages.md](../pages.md).
+  [pages.md](pages.md).
 
 Un `ErrorHandler` propio recibe todos estos, y los 404 y 405 de las
 peticiones que no acepta ninguna ruta, como `*HTTPError`. Ocúpate de los

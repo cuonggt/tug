@@ -327,7 +327,7 @@ docker run -p 8080:8080 -e APP_KEY=base64:... blog
 ## 下一步
 
 - [路由与处理函数](routing.md)：路由、路由组、中间件、`Ctx`、绑定，以及错误。
-- [页面](../pages.md)：props 与 prop 类型、共享 props、重定向、错误页面，以及 Vite。
+- [页面](pages.md)：props 与 prop 类型、共享 props、重定向、错误页面，以及 Vite。
 - [表单与会话](../forms.md)：验证、Precognition、flash、会话和 CSRF。
 - [账户](../auth.md)：认证脚手架，以及 `auth` 和 `mail` 包。
 - [TypeScript](../typescript.md)：`tug gen` 根据 Go 类型写出的内容。
