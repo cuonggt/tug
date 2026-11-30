@@ -7650,7 +7650,7 @@ has the suite check every page, in each frontend, against WCAG 2.2's A
 and AA rules, by axe-core, the checker browsers' own tools run, and
 fixes what it finds, in all three alike. Nothing of tug's own API
 changes; the fixes are the starters', which `tug upgrade` brings an app.
-To be released as v1.9.2.
+Released as v1.9.2.
 
 - **Every page, checked:** the welcome page, logging in, registering,
   with a password and with a passkey, a forgotten password and its

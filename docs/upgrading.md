@@ -233,6 +233,18 @@ files to take from an app made by that release, which `tug upgrade` now
 does; what they say of tug's API, and of migrations, is still for the
 app to do.
 
+### v1.9.2
+
+`go get github.com/cuonggt/tug@v1.9.2`, then `tug upgrade`, for the auth
+starter's pages, which keep WCAG 2.2's A and AA now, as axe-core checks
+them in tug's browser suite ([Accounts](auth.md#the-frontend)): the
+theme's muted text and its red a shade darker, at 4.5:1 or more on what
+they're on, in `resources/css/app.css`; the user's menu named by the
+name it shows, its avatar hidden from a screen reader, and not modal, in
+its component; and a rule in `AGENTS.md`, that the pages keep them.
+Nothing an app calls changed since v1.9.1, and the plain starter is as
+it was.
+
 ### v1.9.1
 
 `go get github.com/cuonggt/tug@v1.9.1`. Nothing an app calls changed
