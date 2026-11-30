@@ -1,4 +1,4 @@
-<!-- translated from docs/getting-started.md at 5cb0a33614dd -->
+<!-- translated from docs/getting-started.md at 2626098ba084 -->
 
 # Bắt đầu
 
@@ -69,6 +69,21 @@ Chừng nào `MAIL_HOST` chưa được đặt, email không được gửi đi:
 nơi hiện từng email như một chương trình đọc thư, và đầu ra của ứng dụng
 có một dòng cho mỗi email, kèm liên kết đến email đó. Xem thêm trong
 [Tài khoản](../auth.md).
+
+Với một ứng dụng có cơ sở dữ liệu nhưng không có tài khoản, hãy thêm
+`-sqlite`, hoặc `-postgres` hay `-mysql`:
+
+```sh
+tug new -sqlite blog
+```
+
+Đó là starter cơ bản cùng các bảng mà các gói của tug dùng để lưu dữ
+liệu: các tác vụ nền, chạy cạnh máy chủ, cache, và session, cùng các lệnh
+chạy trên cơ sở dữ liệu đó, như `tug run migrate status` khi phát triển.
+Một bảng riêng của ứng dụng là một migration,
+`tug migrate new create_posts` ([Migration](../migrations.md)), và
+[Cơ sở dữ liệu](../databases.md) trình bày cách ứng dụng đọc và ghi bảng
+đó. `-auth` đã có sẵn cơ sở dữ liệu: SQLite, trừ khi được chỉ định khác.
 
 Để các trang được render trên máy chủ, cho công cụ tìm kiếm và để trang
 hiện ra trước khi script của nó chạy, hãy thêm `-ssr`, vào lệnh nào cũng

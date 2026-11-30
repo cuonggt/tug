@@ -79,7 +79,7 @@ to 3.11.0, November 2026), written against
 | M70 | A plain app's database     | done   |
 | M71 | Sessions written on change | done   |
 | M72 | Examples on pkg.go.dev     | done   |
-| M73 | An app's own data          | later  |
+| M73 | An app's own data          | done   |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -7529,7 +7529,7 @@ Choices made on the way:
   26 packages found at least, so a walk that missed some fails too; `go
   list` would need the go command as the test runs.
 
-## M73 · An app's own data — later
+## M73 · An app's own data — done
 
 Since v1.8.0, `tug new -sqlite`, `-postgres` and `-mysql` make a plain
 app with a database, and the guide says how it makes a table of its own,
@@ -7589,11 +7589,16 @@ main, as the website is.
   file, by the name its first line gives, written into an app `tug new
   -sqlite` makes, whose tests, the page's own among them, pass: a test of
   the CLI's, as `growsAMigration` adds a table to the auth app.
-- **Tests:** that one, and the site's check: each link and heading of
-  the page's, the index's parts in order in every language, and the
-  translations current.
+- **Tests:** that one, `holdsTheDatabasesPage`, which writes the page's
+  migration, `posts.go`, `posts_db.go`, `posts_pages.go` and
+  `posts_test.go` into the plain app on SQLite, and `addPosts(app,
+  data)` into its `newApp`, and runs its vet and tests; one that the page
+  has those five files, its migration one `migrate.Load` reads, with a
+  down part, which runs with `-short`; and the site's check: each link
+  and heading of the page's, the index's parts in order in every
+  language, and the translations current.
 
-Choices, to settle before any code:
+Choices made on the way:
 
 - **A page of its own, before Migrations:** Migrations is how the tables
   are made and changed; this page is the data in them, which the app
@@ -7612,6 +7617,27 @@ Choices, to settle before any code:
 - **No release:** the guide is published from main, so the page is on
   the website once it's pushed, and tug's code and the starters stay as
   they are.
+- **A table in two files, as the starters' are:** `posts.go`, what's the
+  same on any database, and `posts_db.go`, its SQL, with SQLite's
+  `taken` there, which Postgres's and MySQL's `db.go` have already; and
+  the pages in a third, `posts_pages.go`, so each block of the page is a
+  file a reader takes whole.
+- **In `growsAMigration`'s place, for the plain app:** the page's table
+  is `posts`, as `growsAMigration`'s is, so the two can't both be the
+  app's; the page's is a migration of the app's own, newer than the
+  starter's, and the app's tests run with it, which is what
+  `growsAMigration` checked, and the auth app keeps it.
+- **A slug that's taken, by its index:** the form's error comes from
+  the unique index's, `taken`, rather than a look first, which two posts
+  sent at once could both pass.
+- **The servers' SQL from the starters':** Postgres's and MySQL's
+  differences on the page are what their layers write, which CI runs; the
+  page's own run is on SQLite, as no server's image was on the machine
+  it was written on, and a download of one wants the owner's yes.
+- **Getting started names the page:** its paragraph of `-sqlite` says
+  Databases has how the app reads and writes its table, and the four
+  translations, made current, say it too; their indexes list the page
+  among the parts, in their words.
 
 ## Decisions
 

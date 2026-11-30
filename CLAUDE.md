@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 tug is a Go web framework for apps whose frontend is Inertia.js v3: Go
 handlers render React, Vue or Svelte pages with props, with no API in
 between. It is built in milestones, and `docs/roadmap.md` has the plan,
-the decisions behind it and where it stands: M1 to M72 are done, which is
+the decisions behind it and where it stands: M1 to M73 are done, which is
 the HTTP core, Inertia pages with Vite, forms and validation, the rest of
 the v3 protocol, the CLI, v0.1.0 (the auth starter and the guide), the
 auth starter made whole (v0.2.0): email verification, remember me,
@@ -252,7 +252,12 @@ that has ended answered as a guest, its session passed, left as it came,
 and examples on pkg.go.dev (v1.9.1): an `example_test.go` in each of the
 26 packages an app imports, of its ways in, which `go test` runs and
 holds to their output, but what needs the network, Node or a
-`*testing.T`, compiled alone, and a test that a package has one.
+`*testing.T`, compiled alone, and a test that a package has one, and an
+app's own data (no release): the guide's Databases page, a table of
+posts, its queries as the starters write theirs, a write with its job and
+event in one transaction, its tests, and what Postgres and MySQL write
+otherwise, whose files a test of the CLI's writes into a plain app on
+SQLite and runs the tests of.
 `README.md` is the front door, and `docs/` the guide, a page per part of
 tug. Change them with the behaviour. The website is the guide made into
 pages by `site/`, which GitHub Pages serves, in English and in Spanish,
@@ -1051,7 +1056,11 @@ dev server that isn't there: delete it.
 tests again with a migration of its own (`growsAMigration`), and reads
   a page's entry for the DevTools from it under `TUG_DEV`
   (`answersTheDevTools`), and the mail registering sends from its mailbox, its link whole in the mail's `.json`, and checks that one, and each SSR one, sends the
-  build's scripts gzipped (`sendsItsBuildGzipped`), and one on each of
+  build's scripts gzipped (`sendsItsBuildGzipped`), and the plain one on
+  SQLite with the guide's Databases page written into it, each block of
+  the page's that's a file by the name its first line gives
+  (`databasesPageFiles`), and `addPosts` in its `newApp`, and its vet and
+  tests run (`holdsTheDatabasesPage`), and one on each of
   Postgres and MySQL, which writes its types with no database running. Every starter makes its
   app in `resources/js/inertia.tsx` (`.ts` in Vue and Svelte:
   `createApp`), which `app.tsx`, the browser's, and `ssr.tsx`, the

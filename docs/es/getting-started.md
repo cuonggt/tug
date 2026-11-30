@@ -1,4 +1,4 @@
-<!-- translated from docs/getting-started.md at 5cb0a33614dd -->
+<!-- translated from docs/getting-started.md at 2626098ba084 -->
 
 # Primeros pasos
 
@@ -70,6 +70,22 @@ no esté definida, el correo no se envía: con `tug dev` se guarda en el
 buzón de la aplicación, en `/_tug/mail`, que muestra cada correo como lo
 haría un cliente de correo, y la salida de la aplicación tiene una línea
 por cada uno, con su enlace. [Cuentas](../auth.md) explica el resto.
+
+Para una aplicación con base de datos y sin cuentas, añade `-sqlite`, o
+`-postgres` o `-mysql`:
+
+```sh
+tug new -sqlite blog
+```
+
+Es el kit de inicio básico con las tablas en las que los paquetes de tug
+guardan lo suyo: las tareas en segundo plano, que se ejecutan junto al
+servidor, la caché y las sesiones, con los comandos que se ejecutan sobre
+ella, como `tug run migrate status` en desarrollo. Una tabla propia de la
+aplicación es una migración, `tug migrate new create_posts`
+([Migraciones](../migrations.md)), y [Bases de datos](../databases.md)
+explica cómo la lee y la escribe la aplicación. `-auth` ya tiene base de
+datos: SQLite, salvo que se le indique otra.
 
 Para páginas renderizadas en el servidor, para los buscadores y para que
 las páginas se vean antes de que se ejecuten sus scripts, añade `-ssr` a

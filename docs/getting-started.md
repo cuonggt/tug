@@ -75,7 +75,8 @@ That's the plain starter with the tables tug's packages keep things in:
 the background jobs, which run beside the server, the cache, and the
 sessions, with the commands that run on it, as `tug run migrate status`
 in development. A table of the app's own is a migration,
-`tug migrate new create_posts` ([Migrations](migrations.md)). `-auth`
+`tug migrate new create_posts` ([Migrations](migrations.md)), and
+[Databases](databases.md) has how the app reads and writes it. `-auth`
 has a database already: SQLite, unless it's told another.
 
 For pages rendered on the server, for search engines and pages that show

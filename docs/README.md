@@ -31,40 +31,44 @@ the detail, with examples of its ways in, which run as its tests do.
 8. [Accounts](auth.md): the auth starter, in SQLite, Postgres or MySQL,
    its API tokens and notifications, and packages `auth` and `mail`, with
    copies, files and a link to unsubscribe in one click.
-9. [Migrations](migrations.md): the database's tables, made and changed
-   by files of SQL, each run once, in order, as the app starts, and by its
-   `migrate` command, with `tug migrate new` for the next, and package
-   `migrate`.
-10. [Authorization](authorization.md): what a user may do with a thing,
+9. [Databases](databases.md): the app's own tables, their queries,
+   written as the starters write theirs, a write kept in one transaction
+   with the jobs and events about it, their tests, and what SQLite,
+   Postgres and MySQL write differently.
+10. [Migrations](migrations.md): the database's tables, made and changed
+    by files of SQL, each run once, in order, as the app starts, and by
+    its `migrate` command, with `tug migrate new` for the next, and
+    package `migrate`.
+11. [Authorization](authorization.md): what a user may do with a thing,
     package `auth`'s abilities, a no as a 403 that says why, and what a
     page's user may do in its props.
-11. [Encryption](encryption.md): the app's key, what tug encrypts and
+12. [Encryption](encryption.md): the app's key, what tug encrypts and
     signs with it, package `crypt`, for the app's own values, and rotating
     the key.
-12. [Background jobs](jobs.md): package `queue`, for work that outlasts
+13. [Background jobs](jobs.md): package `queue`, for work that outlasts
     the request, and runs again when it fails, runs on a schedule, in a
     time zone too, waits once however often it's asked for, or so many at
     once or a second, on every instance, and says when it has failed for
     good, and how each run went.
-13. [Cache](cache.md): package `cache`, for what's slow to work out, kept
+14. [Cache](cache.md): package `cache`, for what's slow to work out, kept
     where every instance of the app finds it, and locks for what mustn't
     run twice at once.
-14. [Broadcasting](broadcasting.md): package `broadcast`, events on
+15. [Broadcasting](broadcasting.md): package `broadcast`, events on
     channels, carried by the app's database to the pages open on every
     instance, which reload what changed.
-15. [TypeScript](typescript.md): the types `tug gen` writes from the Go.
-16. [Testing](testing.md): package `tugtest`, Inertia's client for Go's
+16. [TypeScript](typescript.md): the types `tug gen` writes from the Go.
+17. [Testing](testing.md): package `tugtest`, Inertia's client for Go's
     tests of an app's pages, forms, uploads and logins, `mailtest`, for
     its mail, and its events.
-17. [Deployment](deployment.md): one binary, the Dockerfile, the
+18. [Deployment](deployment.md): one binary, the Dockerfile, the
     environment, HTTPS served by the app itself, with certificates from
     Let's Encrypt, the headers that say what a browser may do with the
     app's pages, a Content-Security-Policy among them, the logs, and
     metrics.
-18. [Upgrading](upgrading.md): `tug upgrade`, which brings an app what the
+19. [Upgrading](upgrading.md): `tug upgrade`, which brings an app what the
     starter has gained since the tug that made it, merged into its own
     changes, and what each release changed of tug's API.
-19. [The CLI](cli.md): `tug new`, `tug upgrade`, `tug dev`, `tug run`,
+20. [The CLI](cli.md): `tug new`, `tug upgrade`, `tug dev`, `tug run`,
     `tug gen`, `tug routes`, `tug lang`, `tug migrate`, `tug build` and
     `tug key`, in full.
 

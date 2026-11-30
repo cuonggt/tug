@@ -18,13 +18,17 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
+
+	"github.com/cuonggt/tug/migrate"
 )
 
 func TestADotEnvIsReadAsLaravelWritesOne(t *testing.T) {
@@ -685,9 +689,96 @@ func TestANewAppBuildsAndPassesItsOwnTests(t *testing.T) {
 			if kind.name == "plain with SQLite" {
 				migratesByItsCommand(t, dir)
 				runsItsDatabasesCommands(t, dir)
-				growsAMigration(t, dir)
+				// The guide's table of posts is a migration of the app's
+				// own, as growsAMigration's is, with the app's tests of it.
+				holdsTheDatabasesPage(t, dir, checkout)
 			}
 		})
+	}
+}
+
+// holdsTheDatabasesPage writes into the plain app in dir each file the
+// guide's Databases page has, and the line newApp gains, and runs the
+// app's vet and tests, the page's among them, so the page's code is code
+// that builds and passes, its table's migration newer than the starter's,
+// as one of the app's own is. checkout is tug's, whose docs/ has the page,
+// by its whole path, as the checks before may have moved the test into the
+// app.
+func holdsTheDatabasesPage(t *testing.T, dir, checkout string) {
+	t.Helper()
+	files := databasesPageFiles(t, checkout)
+	for name, content := range files {
+		file := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mainGo := filepath.Join(dir, "main.go")
+	read, err := os.ReadFile(mainGo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const returns = "\treturn app, nil\n}"
+	if strings.Count(string(read), returns) != 1 {
+		t.Fatalf("main.go doesn't return the app once, as newApp's end, for the page's line to go before")
+	}
+	if err := os.WriteFile(mainGo, []byte(strings.Replace(string(read), returns, "\taddPosts(app, data)\n"+returns, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range [][]string{{"go", "vet", "./..."}, {"go", "test", "./..."}} {
+		cmd := exec.Command(c[0], c[1:]...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("%s, with the Databases page's files: %v\n%s", strings.Join(c, " "), err, out)
+		}
+	}
+}
+
+// databasesPageFiles are the files of the checkout's docs/databases.md,
+// each a block of Go or SQL whose first line names it, as // posts.go, by
+// that name.
+func databasesPageFiles(t *testing.T, checkout string) map[string]string {
+	t.Helper()
+	page, err := os.ReadFile(filepath.Join(checkout, "docs", "databases.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{}
+	for _, block := range regexp.MustCompile("(?ms)^```(?:go|sql)\n(.*?)^```$").FindAllStringSubmatch(string(page), -1) {
+		first, _, _ := strings.Cut(block[1], "\n")
+		for _, comment := range []string{"// ", "-- "} {
+			if name, ok := strings.CutPrefix(first, comment); ok && !strings.Contains(name, " ") && (strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".sql")) {
+				files[name] = block[1]
+			}
+		}
+	}
+	return files
+}
+
+func TestTheDatabasesPageHasItsFiles(t *testing.T) {
+	files := databasesPageFiles(t, "../..")
+	var names []string
+	for name := range files {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	want := []string{"migrations/20261130093000_create_posts.sql", "posts.go", "posts_db.go", "posts_pages.go", "posts_test.go"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("the page's files are %q, want %q, which holdsTheDatabasesPage writes into an app", names, want)
+	}
+	for name, content := range files {
+		if strings.HasSuffix(name, ".go") && !strings.Contains(content, "\npackage main\n") {
+			t.Errorf("%s isn't of package main, the app's", name)
+		}
+	}
+	// Its migration is one the app's migrations read, by its name, as tug
+	// migrate new makes them, with a down part.
+	ms, err := migrate.Load(fstest.MapFS{path.Base(want[0]): {Data: []byte(files[want[0]])}})
+	if err != nil || len(ms) != 1 || ms[0].Down == "" {
+		t.Errorf("the page's migration: %v, %+v", err, ms)
 	}
 }
 

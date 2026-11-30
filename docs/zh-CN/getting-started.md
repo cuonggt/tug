@@ -1,4 +1,4 @@
-<!-- translated from docs/getting-started.md at 5cb0a33614dd -->
+<!-- translated from docs/getting-started.md at 2626098ba084 -->
 
 # 快速上手
 
@@ -40,6 +40,14 @@ tug new -auth blog
 ```
 
 这会在第一套脚手架之上再铺一套。用户可以注册并验证邮箱；可以登录，开启双因素验证后，还要输入身份验证器应用中的验证码；可以通过邮件发来的链接重置忘记的密码；还可以在设置中修改个人资料和头像、密码以及外观。用户数据存储在 SQLite 的 `app.db` 中，头像存放在 `files/`，前端使用 Tailwind 和 shadcn/ui。加上 `-postgres` 或 `-mysql` 时，用户数据改为存储在 Postgres 或 MySQL 中，数据库由应用的 `compose.yaml` 运行：在 `tug dev` 之前先执行 `docker compose up -d`。这些代码都归应用自己所有，可以按应用的需要修改：处理函数在 `auth.go` 及其旁边的文件中，数据库的 SQL 在 `migrations/`（用来创建数据表）和各个 `_db.go` 文件中（见[数据库迁移](../migrations.md)）。在设置 `MAIL_HOST` 之前，邮件不会发出：在 `tug dev` 下，邮件保存在应用自带的邮箱中，位于 `/_tug/mail`，它会像邮件客户端那样显示每封邮件；应用的输出中也会为每封邮件打印一行，附上它的链接。详见[账户](../auth.md)。
+
+如果应用需要数据库但不需要账户，加上 `-sqlite`，或 `-postgres`、`-mysql`：
+
+```sh
+tug new -sqlite blog
+```
+
+这是基础脚手架，附带 tug 的各个包用来存放数据的表：在服务器旁边运行的后台任务、缓存和会话，以及在这个数据库上运行的命令，比如开发时的 `tug run migrate status`。应用自己的表通过迁移创建：`tug migrate new create_posts`（见[数据库迁移](../migrations.md)），应用如何读写它，见[数据库](../databases.md)。`-auth` 本身就有数据库：除非另行指定，否则是 SQLite。
 
 如果需要在服务端渲染页面，让搜索引擎能够读取，并让页面在脚本运行之前就能显示，可以在上面任一命令中加上 `-ssr`：页面由应用旁边的 Node 渲染。详见[服务端渲染](../ssr.md)。
 

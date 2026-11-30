@@ -1,4 +1,4 @@
-<!-- translated from docs/README.md at ef53c106adfb -->
+<!-- translated from docs/README.md at 929299307801 -->
 
 # Hướng dẫn sử dụng tug
 
@@ -35,41 +35,45 @@ như các bài kiểm thử của nó.
 8. [Tài khoản](../auth.md): starter auth, trên SQLite, Postgres hoặc MySQL,
    với API token và thông báo của nó, cùng các gói `auth` và `mail`, có bản
    sao, tệp đính kèm và liên kết hủy đăng ký chỉ bằng một cú nhấp.
-9. [Migration](../migrations.md): các bảng của cơ sở dữ liệu, được tạo và
-   thay đổi bằng các tệp SQL, mỗi tệp chạy một lần, theo thứ tự, khi ứng
-   dụng khởi động và qua lệnh `migrate` của ứng dụng, với
-   `tug migrate new` để tạo migration tiếp theo, và gói `migrate`.
-10. [Phân quyền](../authorization.md): người dùng được làm gì với một đối
+9. [Cơ sở dữ liệu](../databases.md): các bảng riêng của ứng dụng, truy vấn
+   của chúng, viết như starter viết truy vấn của mình, một thao tác ghi
+   được giữ trong một transaction cùng các tác vụ và sự kiện liên quan,
+   test của chúng, và những chỗ SQLite, Postgres và MySQL viết khác nhau.
+10. [Migration](../migrations.md): các bảng của cơ sở dữ liệu, được tạo
+    và thay đổi bằng các tệp SQL, mỗi tệp chạy một lần, theo thứ tự, khi
+    ứng dụng khởi động và qua lệnh `migrate` của ứng dụng, với
+    `tug migrate new` để tạo migration tiếp theo, và gói `migrate`.
+11. [Phân quyền](../authorization.md): người dùng được làm gì với một đối
     tượng, các ability của gói `auth`, lời từ chối thành một lỗi 403 nói
     rõ lý do, và những gì người dùng của trang được làm, có trong props
     của trang.
-11. [Mã hóa](../encryption.md): khóa của ứng dụng, những gì tug mã hóa và
+12. [Mã hóa](../encryption.md): khóa của ứng dụng, những gì tug mã hóa và
     ký bằng khóa đó, gói `crypt` cho các giá trị riêng của ứng dụng, và
     việc xoay vòng khóa.
-12. [Tác vụ nền](../jobs.md): gói `queue`, cho những việc kéo dài hơn
+13. [Tác vụ nền](../jobs.md): gói `queue`, cho những việc kéo dài hơn
     request, được chạy lại khi thất bại, chạy theo lịch, kể cả theo múi
     giờ, chỉ chờ chạy một lần dù được yêu cầu bao nhiêu lần, hoặc chỉ chạy
     một số lượng nhất định cùng lúc hay mỗi giây, trên mọi instance, và
     báo khi đã thất bại hẳn cũng như từng lần chạy diễn ra thế nào.
-13. [Cache](../cache.md): gói `cache`, cho những gì tốn thời gian để tính,
+14. [Cache](../cache.md): gói `cache`, cho những gì tốn thời gian để tính,
     được lưu ở nơi mọi instance của ứng dụng đều tìm thấy, và lock cho
     những việc không được chạy hai lần cùng lúc.
-14. [Phát sự kiện](../broadcasting.md): gói `broadcast`, sự kiện trên các
+15. [Phát sự kiện](../broadcasting.md): gói `broadcast`, sự kiện trên các
     kênh, được cơ sở dữ liệu của ứng dụng chuyển đến các trang đang mở trên
     mọi instance, để chúng tải lại phần đã thay đổi.
-15. [TypeScript](../typescript.md): các kiểu mà `tug gen` sinh ra từ mã Go.
-16. [Kiểm thử](../testing.md): gói `tugtest`, client của Inertia cho các
+16. [TypeScript](../typescript.md): các kiểu mà `tug gen` sinh ra từ mã Go.
+17. [Kiểm thử](../testing.md): gói `tugtest`, client của Inertia cho các
     test Go kiểm tra trang, form, tệp tải lên và đăng nhập của ứng dụng,
     `mailtest` cho email của ứng dụng, và các sự kiện của nó.
-17. [Triển khai](../deployment.md): một binary, Dockerfile, biến môi
+18. [Triển khai](../deployment.md): một binary, Dockerfile, biến môi
     trường, HTTPS do chính ứng dụng phục vụ, với chứng chỉ từ Let's
     Encrypt, các header cho trình duyệt biết được làm gì với các trang của
     ứng dụng, trong đó có Content-Security-Policy, log và metric.
-18. [Nâng cấp](../upgrading.md): `tug upgrade`, mang đến cho ứng dụng
+19. [Nâng cấp](../upgrading.md): `tug upgrade`, mang đến cho ứng dụng
     những gì starter có thêm kể từ bản tug đã tạo ra nó, được gộp vào
     những thay đổi của chính ứng dụng, và những gì mỗi bản phát hành đã
     thay đổi trong API của tug.
-19. [CLI](../cli.md): `tug new`, `tug upgrade`, `tug dev`, `tug run`,
+20. [CLI](../cli.md): `tug new`, `tug upgrade`, `tug dev`, `tug run`,
     `tug gen`, `tug routes`, `tug lang`, `tug migrate`, `tug build` và
     `tug key`, đầy đủ chi tiết.
 

@@ -1,4 +1,4 @@
-<!-- translated from docs/README.md at ef53c106adfb -->
+<!-- translated from docs/README.md at 929299307801 -->
 
 # La guía de tug
 
@@ -39,47 +39,52 @@ sus pruebas.
    Postgres o MySQL, sus tokens de API y notificaciones, y los paquetes
    `auth` y `mail`, con copias, archivos adjuntos y un enlace para darse
    de baja con un clic.
-9. [Migraciones](../migrations.md): las tablas de la base de datos, creadas
-   y modificadas por archivos SQL que se ejecutan una vez cada uno, en
-   orden, al arrancar la aplicación y con su comando `migrate`, con
-   `tug migrate new` para crear el siguiente, y el paquete `migrate`.
-10. [Autorización](../authorization.md): lo que un usuario puede hacer con
+9. [Bases de datos](../databases.md): las tablas propias de la aplicación,
+   sus consultas, escritas como las escriben los kits de inicio, una
+   escritura guardada en una transacción con las tareas y los eventos que
+   la acompañan, sus pruebas, y lo que SQLite, Postgres y MySQL escriben
+   de otra manera.
+10. [Migraciones](../migrations.md): las tablas de la base de datos,
+    creadas y modificadas por archivos SQL que se ejecutan una vez cada
+    uno, en orden, al arrancar la aplicación y con su comando `migrate`,
+    con `tug migrate new` para crear el siguiente, y el paquete `migrate`.
+11. [Autorización](../authorization.md): lo que un usuario puede hacer con
     algo, las habilidades del paquete `auth`, una negativa en forma de 403
     que dice por qué, y lo que puede hacer el usuario de una página, en sus
     props.
-11. [Cifrado](../encryption.md): la clave de la aplicación, lo que tug cifra
+12. [Cifrado](../encryption.md): la clave de la aplicación, lo que tug cifra
     y firma con ella, el paquete `crypt`, para los valores propios de la
     aplicación, y la rotación de la clave.
-12. [Tareas en segundo plano](../jobs.md): el paquete `queue`, para el
+13. [Tareas en segundo plano](../jobs.md): el paquete `queue`, para el
     trabajo que dura más que la petición: se vuelve a ejecutar cuando
     falla, se ejecuta según un horario, también en una zona horaria, queda
     en cola una sola vez por muchas veces que se pida, o como mucho tantas
     a la vez o por segundo, en todas las instancias, y avisa cuando ha
     fallado definitivamente, y cuenta cómo ha ido cada ejecución.
-13. [Caché](../cache.md): el paquete `cache`, para lo que es lento de
+14. [Caché](../cache.md): el paquete `cache`, para lo que es lento de
     calcular, guardado donde lo encuentran todas las instancias de la
     aplicación, y bloqueos para lo que no debe ejecutarse dos veces a la
     vez.
-14. [Difusión de eventos](../broadcasting.md): el paquete `broadcast`,
+15. [Difusión de eventos](../broadcasting.md): el paquete `broadcast`,
     eventos en canales llevados por la base de datos de la aplicación hasta
     las páginas abiertas en todas las instancias, que recargan lo que
     cambió.
-15. [TypeScript](../typescript.md): los tipos que `tug gen` escribe a partir
+16. [TypeScript](../typescript.md): los tipos que `tug gen` escribe a partir
     del código Go.
-16. [Pruebas](../testing.md): el paquete `tugtest`, el cliente de Inertia
+17. [Pruebas](../testing.md): el paquete `tugtest`, el cliente de Inertia
     para las pruebas en Go de las páginas, los formularios, las subidas de
     archivos y los inicios de sesión de una aplicación, `mailtest`, para su
     correo, y sus eventos.
-17. [Despliegue](../deployment.md): un único binario, el Dockerfile, el
+18. [Despliegue](../deployment.md): un único binario, el Dockerfile, el
     entorno, HTTPS servido por la propia aplicación, con certificados de
     Let's Encrypt, las cabeceras que dicen qué puede hacer un navegador con
     las páginas de la aplicación, entre ellas una Content-Security-Policy,
     los logs y las métricas.
-18. [Actualización](../upgrading.md): `tug upgrade`, que trae a una
+19. [Actualización](../upgrading.md): `tug upgrade`, que trae a una
     aplicación lo que el kit de inicio ha ganado desde el tug que la creó,
     fusionado con sus propios cambios, y lo que cada versión cambió de la
     API de tug.
-19. [La CLI](../cli.md): `tug new`, `tug upgrade`, `tug dev`, `tug run`,
+20. [La CLI](../cli.md): `tug new`, `tug upgrade`, `tug dev`, `tug run`,
     `tug gen`, `tug routes`, `tug lang`, `tug migrate`, `tug build` y
     `tug key`, en detalle.
 
