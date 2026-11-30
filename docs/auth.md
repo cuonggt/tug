@@ -1105,6 +1105,17 @@ Radix, and lucide's icons. `components.json` is shadcn's, so
 fits the rest. The theme is in `resources/css/app.css`: colours as
 variables, one set for light and one for dark.
 
+The pages keep WCAG 2.2's A and AA, as axe-core checks them: tug's own
+browser suite runs it on each page, in each frontend, in light and in
+dark, and with a form's errors, a dialog and the user's menu open, and a
+toast. For it, the theme's muted text and its red are a shade darker
+than shadcn/ui's, at 4.5:1 or more on what they're on, and the user's
+menu is named by the name it shows, which someone who clicks by saying
+what they see says. A page the app adds keeps them by the same
+components; Lighthouse's accessibility audit, in Chrome's DevTools,
+checks one. What no checker can tell, as whether a page reads in a
+sensible order to a screen reader, is the app's to try by hand.
+
 Its pages say their own words in the request's language, as the server
 says its own: `useLang`, from `resources/js/lib/lang.ts`, gives them `t()`
 and `choice()` ([A page's own words](languages.md#a-pages-own-words)), and

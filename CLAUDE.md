@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 tug is a Go web framework for apps whose frontend is Inertia.js v3: Go
 handlers render React, Vue or Svelte pages with props, with no API in
 between. It is built in milestones, and `docs/roadmap.md` has the plan,
-the decisions behind it and where it stands: M1 to M73 are done, which is
+the decisions behind it and where it stands: M1 to M74 are done, which is
 the HTTP core, Inertia pages with Vite, forms and validation, the rest of
 the v3 protocol, the CLI, v0.1.0 (the auth starter and the guide), the
 auth starter made whole (v0.2.0): email verification, remember me,
@@ -257,7 +257,12 @@ app's own data (no release): the guide's Databases page, a table of
 posts, its queries as the starters write theirs, a write with its job and
 event in one transaction, its tests, and what Postgres and MySQL write
 otherwise, whose files a test of the CLI's writes into a plain app on
-SQLite and runs the tests of.
+SQLite and runs the tests of, and accessibility, checked (v1.9.2): the
+auth starter's every page, and its forms' errors, dialogs, menu and
+toasts, in each frontend, in light and in dark, held to WCAG 2.2's A and
+AA by axe-core in the browser suite, and what it found fixed: the theme's
+muted text and red a shade darker, and the user's menu named by the
+name it shows, and not modal.
 `README.md` is the front door, and `docs/` the guide, a page per part of
 tug. Change them with the behaviour. The website is the guide made into
 pages by `site/`, which GitHub Pages serves, in English and in Spanish,
@@ -1084,7 +1089,13 @@ tests again with a migration of its own (`growsAMigration`), and reads
   `dotEnv`; the apps render on the server, so a spec that clicks as a page
   opens goes there by `helpers.ts`' `opened`, which waits for its live
   connection, `/broadcasts`, the sign the client has hydrated it, as a
-  click on the server's markup before then is lost): the three are one
+  click on the server's markup before then is lost;
+  `tests/accessibility.spec.ts` holds every page, and a form's errors, a
+  dialog, the user's menu and a toast, to WCAG 2.2's A and AA by axe-core,
+  `@axe-core/playwright`, the suite's own dependency and no app's, in
+  light and in dark, the color scheme emulated, once the page's
+  animations have ended, as a dialog fading in has colors it never stays
+  at): the three are one
   app, word for word, so a change to one
   frontend is made to all three. The starters declare their flash keys in
   `flash.go`, the auth starter's `Success`, `Failure` (`error`),
@@ -1380,6 +1391,12 @@ tests again with a migration of its own (`growsAMigration`), and reads
   end, `ms-`, `pe-`, `text-start`, `start-` and `end-`, with
   `rtl:rotate-180` for an icon that points, so a page in Arabic mirrors
   itself; `e2e/tests/direction.spec.ts` asks in Arabic and checks it.
+  The theme, `app.css`, the same file in each frontend, has its muted
+  text and its red a shade darker than shadcn/ui's, for 4.5:1 on what
+  they're on, and the user's menu (`user-menu.tsx`, `UserMenu.vue`,
+  `UserMenu.svelte`) is named by the name it shows, its avatar hidden from
+  a screen reader and "Your account" after it, and not modal, so it
+  doesn't hide the page with its links focusable.
   `tug lang vi` writes the pages' own texts beside the Go's.
   The mail goes by jobs (`VerifyMail` in `verify.go.tmpl`, `ResetMail` in
   `auth.go.tmpl`) that carry IDs and make the mail, token and all, as they

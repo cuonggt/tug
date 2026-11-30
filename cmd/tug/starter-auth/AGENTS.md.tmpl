@@ -89,6 +89,12 @@ output is the app's log. Under it:
   `cn` package, which it adds to `package.json`, change the import, and
   take the package out.
 [[- end ]]
+- The pages keep WCAG 2.2's A and AA, as tug checks the starter's, by
+  axe-core: a control named by the text it shows, its icon `aria-hidden`
+  where the text says it, a field by its `<Label>`, and text at 4.5:1,
+  as the theme's colours in `resources/css/app.css` are. A colour of the
+  app's own is checked against what it's on; Lighthouse's accessibility
+  audit, in Chrome's DevTools, checks a page.
 - A page is laid out with the properties that name a start and an end,
   `ms-` and `me-`, `ps-` and `pe-`, `text-start`, `start-` and `end-`,
   not a left and a right, so it mirrors itself in a language written

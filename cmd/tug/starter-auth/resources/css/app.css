@@ -47,10 +47,14 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* A shade darker than shadcn/ui's, as its 0.556 is 4.34:1 on muted, and
+     WCAG's AA asks 4.5:1 of text: 4.84:1 here. */
+  --muted-foreground: oklch(0.53 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  /* Tailwind's red-700, where shadcn/ui has red-600, which is 4.36:1 as an
+     error's text on its own tint: 5.87:1 here, and white on it 6.4:1. */
+  --destructive: oklch(0.505 0.213 27.518);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);

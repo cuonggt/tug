@@ -25,15 +25,21 @@ defineProps<{ user: User }>()
 </script>
 
 <template>
-  <DropdownMenu :dir="dir">
+  <!-- Not modal: a menu leaves the page as it is, where a modal one hides it
+       from a screen reader while its links can still be focused. -->
+  <DropdownMenu :dir="dir" :modal="false">
     <DropdownMenuTrigger as-child>
-      <Button variant="ghost" class="h-9 gap-2 px-2" :aria-label="t('Your account')">
+      <!-- Named by what it shows, the user's name, then what it is, as a
+           label that isn't the text on the button fails those who say what
+           they see to click it. The avatar is the name again, in pictures. -->
+      <Button variant="ghost" class="h-9 gap-2 px-2">
         <!-- A new photo, or none, is a new avatar: one keeps the image it loaded. -->
-        <Avatar :key="user.photo ?? ''" class="size-7">
+        <Avatar :key="user.photo ?? ''" class="size-7" aria-hidden="true">
           <AvatarImage v-if="user.photo" :src="user.photo" alt="" />
           <AvatarFallback class="text-xs font-medium">{{ initials(user.name) }}</AvatarFallback>
         </Avatar>
         <span class="hidden max-w-40 truncate sm:inline">{{ user.name }}</span>
+        <span class="sr-only">{{ t('Your account') }}</span>
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" class="w-60">

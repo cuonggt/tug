@@ -20,16 +20,22 @@ import { route } from '@/tug/routes'
 export default function UserMenu({ user }: { user: User }) {
   const { t, dir } = useLang()
 
+  // Not modal: a menu leaves the page as it is, where a modal one hides it
+  // from a screen reader while its links can still be focused.
   return (
-    <DropdownMenu dir={dir}>
+    <DropdownMenu dir={dir} modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-9 gap-2 px-2" aria-label={t('Your account')}>
+        {/* Named by what it shows, the user's name, then what it is, as a
+            label that isn't the text on the button fails those who say what
+            they see to click it. The avatar is the name again, in pictures. */}
+        <Button variant="ghost" className="h-9 gap-2 px-2">
           {/* A new photo, or none, is a new avatar: one keeps the image it loaded. */}
-          <Avatar key={user.photo} className="size-7">
+          <Avatar key={user.photo} className="size-7" aria-hidden>
             {user.photo && <AvatarImage src={user.photo} alt="" />}
             <AvatarFallback className="text-xs font-medium">{initials(user.name)}</AvatarFallback>
           </Avatar>
           <span className="hidden max-w-40 truncate sm:inline">{user.name}</span>
+          <span className="sr-only">{t('Your account')}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">

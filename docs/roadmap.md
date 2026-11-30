@@ -7672,18 +7672,27 @@ To be released as v1.9.2.
   `wcag21a`, `wcag21aa`, `wcag22aa`; a check fails on any violation,
   saying the rule, what it's about, and the elements, as axe has them,
   for the starter's markup to be fixed.
-- **Fixed in the starters, all three alike:** what the checks find, a
-  name, a contrast, a heading out of order, a landmark, made right in
-  React's, Vue's and Svelte's pages, layouts and components, word for
-  word as the three are kept.
+- **Fixed in the starters, all three alike:** what the checks found,
+  three things: the user's menu, named "Your account" where it shows the
+  user's name, which WCAG's label in name refuses, in all three, now
+  named by the name it shows and "Your account" after it, for a screen
+  reader, its avatar hidden from one; the theme's muted text, 4.34:1 on
+  a muted background, and its red, 4.36:1 as an error's text on its own
+  tint, both in light, now a shade darker, `oklch(0.53 0 0)` and
+  Tailwind's red-700, once for the three in `app.css`; and Radix's and
+  Reka's menu, modal, which hid the page from a screen reader with its
+  links still focusable, now not modal, as bits-ui's isn't.
 - **Tests:** `accessibility.spec.ts`, each page and state above in
-  light and dark, in every frontend.
-- **The guide:** Accounts, that the starter's pages are checked; the
-  starter's `AGENTS.md`, that a page added is checked too, by adding it
-  to the spec, and how to run it; and Upgrading, v1.9.2's entry, which
-  says what `tug upgrade` brings.
+  light and dark, in every frontend: thirty tests, of 162 checks, 27 a
+  frontend and a scheme, of which v1.9.1's starters failed 24, all but
+  the guest pages'.
+- **The guide:** Accounts, that the starter's pages are checked, what
+  for, and what's left to try by hand; the starter's `AGENTS.md`, a rule:
+  the pages keep WCAG 2.2's A and AA, a control named by its text, text
+  at 4.5:1, and Lighthouse's audit checks a page; and Upgrading, v1.9.2's
+  entry, which says what `tug upgrade` brings.
 
-Choices, to settle before any code:
+Choices made on the way:
 
 - **WCAG 2.2, A and AA:** the laws that require accessibility point at
   WCAG 2.1's AA, as EN 301 549, the European Accessibility Act's, and
@@ -7713,6 +7722,21 @@ Choices, to settle before any code:
   its own reckoning; what it can't, as whether a page reads in order
   with a screen reader, is the starters' to keep by hand, and the guide
   says so rather than claim a page is accessible.
+- **Settled before it's checked:** the first run's lowest contrasts,
+  1.1:1 to 3.9:1, were dialogs, menus and toasts fading in, and a badge
+  changing its colours, as axe reads a color as it is; the check waits
+  for the page's animations to end first, but one that never does, as a
+  spinner's.
+- **No rule turned off:** the plan left room to leave a library's
+  element out of a rule; none needed it, as the modal menu was the
+  starter's choice, which `modal={false}` unmade.
+- **A registration's errors, the server's:** an empty form is the
+  browser's to refuse, its fields being required, so the check sends a
+  password too short, which only the server holds to a length.
+- **A rule in `AGENTS.md`, not the spec:** an app has no copy of tug's
+  browser suite, so its notes say what its pages keep, and how a page is
+  checked in the browser, where the plan had them add a page to the
+  spec.
 
 ## Decisions
 

@@ -29,10 +29,13 @@
 <DropdownMenu {dir}>
   <DropdownMenuTrigger>
     {#snippet child({ props })}
-      <Button {...props} variant="ghost" class="h-9 gap-2 px-2" aria-label={t('Your account')}>
+      <!-- Named by what it shows, the user's name, then what it is, as a
+           label that isn't the text on the button fails those who say what
+           they see to click it. The avatar is the name again, in pictures. -->
+      <Button {...props} variant="ghost" class="h-9 gap-2 px-2">
         <!-- A new photo, or none, is a new avatar: one keeps the image it loaded. -->
         {#key user.photo}
-          <Avatar class="size-7">
+          <Avatar class="size-7" aria-hidden="true">
             {#if user.photo}
               <AvatarImage src={user.photo} alt="" />
             {/if}
@@ -40,6 +43,7 @@
           </Avatar>
         {/key}
         <span class="hidden max-w-40 truncate sm:inline">{user.name}</span>
+        <span class="sr-only">{t('Your account')}</span>
       </Button>
     {/snippet}
   </DropdownMenuTrigger>
