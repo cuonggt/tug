@@ -13,7 +13,7 @@ sus pruebas.
 
 1. [Primeros pasos](getting-started.md): instalar tug, crear una aplicación,
    ejecutarla y añadirle una página y un formulario.
-2. [Rutas y handlers](../routing.md): la App, las rutas, los enlaces
+2. [Rutas y handlers](routing.md): la App, las rutas, los enlaces
    absolutos y firmados, los grupos, los middleware, entre ellos los de las
    cabeceras de seguridad, la ruta que respondió, la dirección del cliente
    detrás de un proxy, `Ctx`, archivos, descargas, streams y eventos, el

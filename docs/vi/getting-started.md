@@ -457,7 +457,7 @@ trong [Triển khai](../deployment.md): image, biến môi trường và proxy.
 
 ## Đọc gì tiếp theo
 
-- [Định tuyến và handler](../routing.md): route, nhóm route, middleware,
+- [Định tuyến và handler](routing.md): route, nhóm route, middleware,
   `Ctx`, bind request và lỗi.
 - [Trang](../pages.md): props và các loại prop, props dùng chung, chuyển
   hướng, trang lỗi và Vite.

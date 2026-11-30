@@ -39,6 +39,7 @@ type page struct {
 	From   string // a translation's: the ID of the English's blob it was made from
 	Behind bool   // a translation's English has changed since it was made
 
+	src      []byte          // its Markdown, for the English to be made again as a language shows it
 	ids      map[string]bool // its headings', for links to them
 	sections []section       // what search finds in it
 	links    []link          // to pages of the guide and their headings, checked once all are made
@@ -92,7 +93,8 @@ func pagePath(name string) string {
 // both under docs/, as "../forms/": a page links to the pages of the
 // language it's shown in, whatever path that language's pages are under,
 // so the English is the same page in each language that hasn't
-// translated it.
+// translated it, but for its links to a heading of a page the language
+// has (rewrite).
 func relative(from, to string) string {
 	rel := strings.TrimPrefix(to, "docs/")
 	if from != "docs/" {
@@ -112,6 +114,12 @@ type converter struct {
 	names map[string]bool // the guide's pages, the English
 	lang  *language       // what the pages are written in
 	md    goldmark.Markdown
+
+	// For the English as a language shows it, in place of the pages it
+	// hasn't translated: the pages it has, whose headings a link goes to
+	// in the English, at the site's base.
+	english map[string]bool
+	base    string
 }
 
 func newConverter(root, dir string, names map[string]bool, l *language) *converter {
@@ -133,7 +141,7 @@ func newConverter(root, dir string, names map[string]bool, l *language) *convert
 
 // convert makes a page of the Markdown of the converter's <name>.md.
 func (c *converter) convert(name string, src []byte) (*page, error) {
-	p := &page{Name: name, File: c.dir + "/" + name + ".md", Lang: c.lang, Path: pagePath(name), ids: map[string]bool{}}
+	p := &page{Name: name, File: c.dir + "/" + name + ".md", Lang: c.lang, Path: pagePath(name), src: src, ids: map[string]bool{}}
 	doc := c.md.Parser().Parse(text.NewReader(src))
 
 	// The index's list of parts, taken out before its links are the
@@ -311,7 +319,9 @@ func (c *converter) inline(n ast.Node, src []byte) template.HTML {
 // the checkout's, as an example's code, to it on GitHub. A translation
 // links to another as docs/<tag>/ has it, and to a page it hasn't
 // translated as the English, ../forms.md, so that its links lead to the
-// same pages on GitHub.
+// same pages on GitHub. The English, shown in a language, links to the
+// English page for a heading of one the language has translated: the
+// translation's headings are in its own words, and so are their IDs.
 func (c *converter) rewrite(p *page, dest string) string {
 	if strings.HasPrefix(dest, "#") {
 		p.links = append(p.links, link{Dest: dest, Page: p.Name, ID: dest[1:], Own: true})
@@ -331,6 +341,9 @@ func (c *converter) rewrite(p *page, dest string) string {
 		p.links = append(p.links, link{Dest: dest, Page: name, ID: frag, Own: dir == c.dir})
 		href := relative(p.Path, pagePath(name))
 		if frag != "" {
+			if c.english[name] {
+				href = c.base + pagePath(name)
+			}
 			href += "#" + frag
 		}
 		return href

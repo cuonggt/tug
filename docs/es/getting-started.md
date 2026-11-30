@@ -465,7 +465,7 @@ imagen, el entorno y los proxies.
 
 ## Siguientes pasos
 
-- [Rutas y handlers](../routing.md): rutas, grupos, middleware, `Ctx`,
+- [Rutas y handlers](routing.md): rutas, grupos, middleware, `Ctx`,
   binding y errores.
 - [Páginas](../pages.md): props y tipos de props, props compartidas,
   redirecciones, páginas de error y Vite.

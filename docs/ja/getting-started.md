@@ -326,7 +326,7 @@ docker run -p 8080:8080 -e APP_KEY=base64:... blog
 
 ## 次に読むもの
 
-- [ルーティングとハンドラー](../routing.md)：ルート、グループ、ミドルウェア、`Ctx`、バインド、エラー。
+- [ルーティングとハンドラー](routing.md)：ルート、グループ、ミドルウェア、`Ctx`、バインド、エラー。
 - [ページ](../pages.md)：props と props の種類、共有 props、リダイレクト、エラーページ、Vite。
 - [フォームとセッション](../forms.md)：バリデーション、Precognition、フラッシュ、セッション、CSRF。
 - [アカウント](../auth.md)：認証スターターと、`auth` パッケージ、`mail` パッケージ。

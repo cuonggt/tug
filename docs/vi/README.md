@@ -13,7 +13,7 @@ như các bài kiểm thử của nó.
 
 1. [Bắt đầu](getting-started.md): cài đặt tug, tạo một ứng dụng, chạy nó,
    rồi thêm một trang và một form.
-2. [Định tuyến và handler](../routing.md): App, route, liên kết tuyệt đối
+2. [Định tuyến và handler](routing.md): App, route, liên kết tuyệt đối
    và liên kết có chữ ký, nhóm route, middleware, trong đó có header bảo
    mật, route đã trả lời request, địa chỉ của client khi đứng sau proxy,
    `Ctx`, tệp, tải xuống, stream và sự kiện, bind request, và lỗi.

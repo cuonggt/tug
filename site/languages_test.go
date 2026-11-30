@@ -367,6 +367,45 @@ func TestAPageInEnglishIsTheEnglishInEveryLanguage(t *testing.T) {
 	}
 }
 
+func TestAPageInEnglishLinksToATranslatedPagesHeadingInEnglish(t *testing.T) {
+	root := translatedGuide(t, madeFrom("getting-started"), startedInVietnamese)
+	forms := "# Forms\n\nValidation, once tug is [installed](getting-started.md#install), " +
+		"as [the first part](getting-started.md) says, under [tug dev](cli.md#tug-dev).\n\n## Validation\n\nTags.\n"
+	if err := os.WriteFile(filepath.Join(root, "docs", "forms.md"), []byte(forms), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	problems, _, err := build(config{Root: root, Out: out, Base: "/tug/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range problems {
+		if !strings.HasPrefix(p, "site/lang/") {
+			t.Errorf("problem: %s", p)
+		}
+	}
+
+	// Vietnamese has translated Getting started, whose heading is cài-đặt
+	// there, so the English's link to its install goes to the English; the
+	// page itself is the translation, and the CLI, which it hasn't, the
+	// English in its place.
+	vi := read(t, out, "vi/docs/forms/index.html")
+	for _, want := range []string{
+		`href="/tug/docs/getting-started/#install"`,
+		`href="../getting-started/"`,
+		`href="../cli/#tug-dev"`,
+	} {
+		if !strings.Contains(vi, want) {
+			t.Errorf("the English in Vietnamese has no %s", want)
+		}
+	}
+	for _, file := range []string{"docs/forms/index.html", "ja/docs/forms/index.html"} {
+		if page := read(t, out, file); !strings.Contains(page, `href="../getting-started/#install"`) {
+			t.Errorf("%s doesn't link to the heading in its own language", file)
+		}
+	}
+}
+
 func TestEachLanguageSaysTheHomePagesNumbersItsOwnWay(t *testing.T) {
 	root := guide(t, map[string]string{
 		"README.md":               "v0.39.0 is the latest release.\n",

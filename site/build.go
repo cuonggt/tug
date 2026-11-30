@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
-	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -136,10 +135,16 @@ func load(cfg config) (*site, error) {
 // says which English it was made from, and is behind once that English
 // has changed.
 func (s *site) loadTranslations(l *language, names map[string]bool) error {
-	maps.Copy(l.pages, s.en.pages)
 	dir := "docs/" + l.Tag
 	files, err := filepath.Glob(filepath.Join(s.cfg.Root, filepath.FromSlash(dir), "*.md"))
 	if err != nil {
+		return err
+	}
+	translates := map[string]bool{}
+	for _, f := range files {
+		translates[strings.TrimSuffix(filepath.Base(f), ".md")] = true
+	}
+	if err := s.showEnglish(l, names, translates); err != nil {
 		return err
 	}
 	c := newConverter(s.cfg.Root, dir, names, l)
@@ -178,6 +183,29 @@ func (s *site) loadTranslations(l *language, names map[string]bool) error {
 	}
 	l.Index = l.pages["README"]
 	l.Parts = l.Index.parts
+	return nil
+}
+
+// showEnglish puts each English page among l's, for those l hasn't
+// translated. A link of the English's to a heading of a page l has
+// translated leads to the English page, whose heading it is, so an
+// English page with one is made again for l; the rest are the English's
+// own.
+func (s *site) showEnglish(l *language, names, translates map[string]bool) error {
+	c := newConverter(s.cfg.Root, "docs", names, s.en)
+	c.english, c.base = translates, s.cfg.Base
+	for name, en := range s.en.pages {
+		if translates[name] || !slices.ContainsFunc(en.links, func(ln link) bool { return ln.ID != "" && translates[ln.Page] }) {
+			l.pages[name] = en
+			continue
+		}
+		p, err := c.convert(name, en.src)
+		if err != nil {
+			return err
+		}
+		p.Blob = en.Blob
+		l.pages[name] = p
+	}
 	return nil
 }
 

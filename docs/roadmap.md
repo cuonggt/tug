@@ -81,7 +81,7 @@ to 3.11.0, November 2026), written against
 | M72 | Examples on pkg.go.dev     | done   |
 | M73 | An app's own data          | done   |
 | M74 | Accessibility, checked     | done   |
-| M75 | Routing, in four languages | later  |
+| M75 | Routing, in four languages | done   |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -7739,7 +7739,7 @@ Choices made on the way:
   checked in the browser, where the plan had them add a page to the
   spec.
 
-## M75 · Routing, in four languages — later
+## M75 · Routing, in four languages — done
 
 The website is in English, Spanish, Japanese, Vietnamese and Simplified
 Chinese, and in the four, the guide is its index and Getting started:
@@ -7753,29 +7753,53 @@ from main.
 - **The page, in each language:** `docs/es/routing.md`,
   `docs/ja/routing.md`, `docs/vi/routing.md` and `docs/zh-CN/routing.md`,
   each starting with the comment that says which English it was made
-  from, `<!-- translated from docs/routing.md at ... -->`: its prose, its
-  headings, and the comments in its code in the language; its code,
-  names, paths, commands and output as they are.
+  from, `<!-- translated from docs/routing.md at aeb025b11239 -->`: its
+  prose, its headings, and the comments in its code in the language,
+  twenty headings and twenty-four blocks of code each, as the English
+  has; its code, names, paths, commands and output as they are, and what
+  tug says, "this link has expired" and "request failed", in English, in
+  quotes, as Getting started's "title is required" is.
 - **Each language's words, as its pages have them:** the terms the
   index and Getting started already use, a handler, a route, middleware
   and the rest, the same in the new page, so a reader meets one word for
-  one thing.
+  one thing; and a word each for what they hadn't needed, a limit, a
+  throttle, a graceful shutdown, server-sent events, live props, a load
+  balancer, a trailing slash, for the pages after it to keep. Spanish
+  keeps "path" for a URL's, as a "ruta" is a route; Japanese says what's
+  flushed is sent to the client at once, as フラッシュ is the flash;
+  Vietnamese keeps HTTP's a "method" and calls Go's a "phương thức"; and
+  Chinese calls slog's handler 处理器, apart from 处理函数, a route's.
 - **Links, where they lead on GitHub:** a link to a page that isn't
   translated goes to the English, `../pages.md#...`, by its English
   heading; one to Getting started, to the language's own; the page's
-  links to its own headings, by their translated anchors; and the index's
-  and Getting started's links to Routing, in each language, to the new
-  page, `routing.md`, where they went to the English.
-- **The site, as it is:** it shows each translation in its language's
-  place, its menu of languages has the four, its search finds their
-  sections, and a page whose English has moved on says it may be out of
-  date, as the site does already.
+  links to its own headings, by their translated anchors, as `#errores`
+  and `#エラー`; the example's file, `../../examples/api/main.go`; and the
+  index's and Getting started's links to Routing, in each language, to
+  the new page, `routing.md`, where they went to the English.
+- **The site, and the English's links into a translation:** it shows
+  each translation in its language's place, its menu of languages has
+  the four, its search finds their sections, and a page whose English
+  has moved on says it may be out of date, as the site does already; and
+  an English page shown in a language, whose links lead to that
+  language's pages, links to a heading of one the language has
+  translated at the English page, whose heading it names, as the
+  translation's headings have IDs in its own words: the eighteen links
+  of Accounts, Deployment, Pages and the rest into Routing's headings,
+  and Databases' into Getting started's, in each language
+  (`showEnglish`, which makes such a page again for the language).
 - **Tests:** the site's check, each link and heading of the four, their
-  links to what isn't translated, and every translation current; and
-  each page read against the English, a section at a time, for what it
-  left out.
+  links to what isn't translated, and every translation current, with no
+  problem and no note; one that, in a language that has translated a
+  page, an English page's link to one of its headings goes to the
+  English, and elsewhere stays in the language; and each page compared
+  with the English, section by section, by a script: its headings, its
+  code line by line but for the comments, and each section's inline
+  code, links, paragraphs, list items and table rows, which found
+  nothing left out; and sections of each read against the English, the
+  client's address, the route that answered, events, binding and errors,
+  which found nothing wrong.
 
-Choices, to settle before any code:
+Choices made on the way:
 
 - **Routing first:** the part a reader comes to after Getting started,
   where an app's handlers begin; the parts after it follow, a page a
@@ -7791,6 +7815,20 @@ Choices, to settle before any code:
   Routing go on to the English.
 - **No release:** the guide is published from main, so the pages are on
   the website once pushed.
+- **The English's links to the English, which the site hadn't done:**
+  the plan had the English pages' links into Routing go on to the
+  English, but the site sent each to the page in the language it's shown
+  in, the translation once there's one, where `#commands` isn't a
+  heading, and Databases' link into Getting started had landed so since
+  M73. A link to a heading now goes to the English, and one to the page
+  alone still to the translation. Sending it to the translation's
+  heading, by its place among the headings, would keep the reader in
+  their language, but goes wrong once the English gains or loses a
+  heading, which the site lets a translation be behind on.
+- **The title, the English's:** each page's title says Routing, as the
+  English's does, and the index's part keeps its name, Routing and
+  handlers, in each language; the Spanish is Enrutamiento, as Rutas is
+  the page's section on routes.
 
 ## Decisions
 
