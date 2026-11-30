@@ -82,6 +82,7 @@ to 3.11.0, November 2026), written against
 | M73 | An app's own data          | done   |
 | M74 | Accessibility, checked     | done   |
 | M75 | Routing, in four languages | done   |
+| M76 | Pages, in four languages   | later  |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -7829,6 +7830,66 @@ Choices made on the way:
   English's does, and the index's part keeps its name, Routing and
   handlers, in each language; the Spanish is Enrutamiento, as Rutas is
   the page's section on routes.
+
+## M76 · Pages, in four languages — later
+
+The website is in English, Spanish, Japanese, Vietnamese and Simplified
+Chinese, and in the four, the guide is its index, Getting started and
+Routing and handlers: the next page a reader opens, Pages, is the
+English, and every page after it. M76 translates Pages into the four,
+the guide's third part, as Routing was: the page whole, its words in the
+language and its code as it is. Nothing of tug's code or the starters
+changes, so there's no release: the guide is published from main.
+
+- **The page, in each language:** `docs/es/pages.md`, `docs/ja/pages.md`,
+  `docs/vi/pages.md` and `docs/zh-CN/pages.md`, each starting with the
+  comment that says which English it was made from, `<!-- translated
+  from docs/pages.md at ... -->`: its prose, its headings, and the
+  comments in its code in the language, the root template's among them;
+  its code, names, paths, commands and output as they are, and what tug
+  says in English, in quotes, as Routing's translations have it.
+- **Each language's words, as its pages have them:** the terms the
+  index, Getting started and Routing use, a page, a prop, a handler, the
+  root template, live props and the rest, the same in the new page, so a
+  reader meets one word for one thing; and a word each for what they
+  hadn't needed, a deferred prop, a merged one, a once prop, a partial
+  reload, history encryption, for the pages after it to keep.
+- **Its links, where they lead on GitHub:** a link to a page that isn't
+  translated goes to the English, `../forms.md#...`, by its English
+  heading; its three to Routing, to the language's own, `routing.md`,
+  events and while debugging by their headings as the translation has
+  them; the page's links to its own headings, by their translated
+  anchors; and the example's file, `../../examples/inertia/main.go`.
+- **The links into it, in each language:** the index's, Getting
+  started's and Routing's eleven links to Pages, which go to the English
+  now, `../pages.md`, to the new page, `pages.md`, and Routing's four to
+  a heading of it, live props, a page a `QUERY` renders, downloads and
+  events, and DevTools, to the same heading of the translation. The
+  English pages' links to Pages' headings, shown in a language, go on to
+  the English, as M75 had the site do.
+- **Tests:** the site's check, each link and heading of the four, their
+  links to what isn't translated and to the English of what is, and
+  every translation current; and each page compared with the English,
+  section by section, by a script: its headings, its code line by line
+  but for the comments, and each section's inline code, links,
+  paragraphs, list items and table rows; and sections of each read
+  against the English.
+
+Choices, to settle before any code:
+
+- **Pages next:** the part a reader comes to after Routing, where the
+  handlers' pages begin; the parts after it follow, a page a milestone,
+  as the owner picks them.
+- **As Routing was:** the page whole, its code as it is and its comments
+  in the language, its headings translated with their anchors; a
+  language an agent, each with the same brief, and the same checks after,
+  as M75's found nothing left out that way.
+- **A translation links to a translation:** once Pages is translated, a
+  link of Routing's or Getting started's to the English Pages is one the
+  site's check refuses, so each goes to the language's own page, at the
+  same section, by its heading as that page has it.
+- **No release:** the guide is published from main, so the pages are on
+  the website once pushed.
 
 ## Decisions
 
