@@ -80,7 +80,8 @@ to 3.11.0, November 2026), written against
 | M71 | Sessions written on change | done   |
 | M72 | Examples on pkg.go.dev     | done   |
 | M73 | An app's own data          | done   |
-| M74 | Accessibility, checked     | later  |
+| M74 | Accessibility, checked     | done   |
+| M75 | Routing, in four languages | later  |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -7640,7 +7641,7 @@ Choices made on the way:
   translations, made current, say it too; their indexes list the page
   among the parts, in their words.
 
-## M74 · Accessibility, checked — later
+## M74 · Accessibility, checked — done
 
 The auth starter's pages are every app's that `tug new -auth` makes, in
 three frontends, and nothing checks that a person who can't see the
@@ -7737,6 +7738,59 @@ Choices made on the way:
   browser suite, so its notes say what its pages keep, and how a page is
   checked in the browser, where the plan had them add a page to the
   spec.
+
+## M75 · Routing, in four languages — later
+
+The website is in English, Spanish, Japanese, Vietnamese and Simplified
+Chinese, and in the four, the guide is its index and Getting started:
+the next page a reader opens, Routing and handlers, is the English, and
+every page after it. M75 translates Routing and handlers into the four,
+the guide's second part, as Getting started was: the page whole, its
+words in the language and its code as it is. Nothing of tug's code or
+the starters changes, so there's no release: the guide is published
+from main.
+
+- **The page, in each language:** `docs/es/routing.md`,
+  `docs/ja/routing.md`, `docs/vi/routing.md` and `docs/zh-CN/routing.md`,
+  each starting with the comment that says which English it was made
+  from, `<!-- translated from docs/routing.md at ... -->`: its prose, its
+  headings, and the comments in its code in the language; its code,
+  names, paths, commands and output as they are.
+- **Each language's words, as its pages have them:** the terms the
+  index and Getting started already use, a handler, a route, middleware
+  and the rest, the same in the new page, so a reader meets one word for
+  one thing.
+- **Links, where they lead on GitHub:** a link to a page that isn't
+  translated goes to the English, `../pages.md#...`, by its English
+  heading; one to Getting started, to the language's own; the page's
+  links to its own headings, by their translated anchors; and the index's
+  and Getting started's links to Routing, in each language, to the new
+  page, `routing.md`, where they went to the English.
+- **The site, as it is:** it shows each translation in its language's
+  place, its menu of languages has the four, its search finds their
+  sections, and a page whose English has moved on says it may be out of
+  date, as the site does already.
+- **Tests:** the site's check, each link and heading of the four, their
+  links to what isn't translated, and every translation current; and
+  each page read against the English, a section at a time, for what it
+  left out.
+
+Choices, to settle before any code:
+
+- **Routing first:** the part a reader comes to after Getting started,
+  where an app's handlers begin; the parts after it follow, a page a
+  milestone, as the owner picks them.
+- **The page whole:** a translation that leaves part of the English out
+  sends its reader to the English for it anyway; a page translated whole
+  is one they read, and the site says when its English has changed.
+- **Code as it is, its comments translated:** as Getting started's
+  translations have it: a comment is prose, and the code, its names and
+  its output are what the reader types and sees.
+- **Headings translated, their anchors with them:** the page's own
+  links follow its translated headings; the English pages' links into
+  Routing go on to the English.
+- **No release:** the guide is published from main, so the pages are on
+  the website once pushed.
 
 ## Decisions
 
