@@ -79,6 +79,7 @@ to 3.11.0, November 2026), written against
 | M70 | A plain app's database     | done   |
 | M71 | Sessions written on change | done   |
 | M72 | Examples on pkg.go.dev     | done   |
+| M73 | An app's own data          | later  |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -7527,6 +7528,90 @@ Choices made on the way:
   leaving out a module of its own, as `bench/` and `site/` are, and wants
   26 packages found at least, so a walk that missed some fails too; `go
   list` would need the go command as the test runs.
+
+## M73 · An app's own data — later
+
+Since v1.8.0, `tug new -sqlite`, `-postgres` and `-mysql` make a plain
+app with a database, and the guide says how it makes a table of its own,
+by a migration, and stops there: no page says how the app reads and
+writes that table, as the starters do their own, in a transaction with
+the jobs and events about it, or tests it, on each database. M73 is that
+page, Databases, with Getting started's four translations brought
+current, a paragraph behind since v1.8.0. Nothing of tug's code or the
+starters changes, so there's no release: the guide is published from
+main, as the website is.
+
+- **A page, Databases:** `docs/databases.md`, after Accounts and before
+  Migrations, which follows it in the index:
+  - **The database:** what `tug new` makes with one, SQLite's file at
+    `DB_PATH`, or a server's at `DB_URL`, with the `compose.yaml` that
+    runs it in development; `db.go`'s `openDB`; and what holds it, the
+    plain app's `database`, in `database.go`, or the auth starter's
+    `app`.
+  - **A table of the app's own:** a migration, by `tug migrate new
+    create_posts`, which the app runs as it starts
+    ([Migrations](migrations.md)).
+  - **Its queries, as the starters write theirs:** a type for the table,
+    `posts`, over `dbtx`, the database or a transaction, with a method a
+    query, its context first; a row that isn't there the app's own
+    error, which a handler answers with a 404; `in(tx)`, the same
+    queries in a transaction; times as the starters keep them, in Unix
+    milliseconds, alike on the three databases; and the handlers given
+    the table by `newApp`, as their closures in a plain app, where the
+    auth starter's are methods of its `app`.
+  - **A list in pages:** `tug.Paginate` over the table's count and a page
+    of it.
+  - **A write with its jobs and events:** `inTx`, the app's own
+    transaction, a job pushed by `Kind.In(data.jobs.in(tx))` and an event
+    published by `data.hub.In(data.broadcasts.in(tx))`, kept with what it
+    wrote or not at all, and the queue woken once it commits; and no slow
+    work inside it.
+  - **Its tests:** `testDB`, a database of the test's own, a new file on
+    SQLite, and on a server one made on `DB_URL`'s or compose's and
+    dropped after; `newTestApp`; `execSQL`, for a test to change a table
+    behind the app's back; and `DB_URL=... go test ./...`.
+  - **On each database:** what the app's SQL writes differently: a
+    placeholder, `?` or `$1`; a new row's ID, by `RETURNING` or
+    `LastInsertId`; an upsert, `ON CONFLICT` or `ON DUPLICATE KEY
+    UPDATE`; a unique index's error, which `taken` reads; and SQLite's
+    one writer, whose transactions take the lock as they begin.
+  - **What's not here:** an ORM, which the Decisions leave out of the
+    core, though an app can take one, or sqlc, or sqlx, over the same
+    `*sql.DB`.
+- **The index, in every language:** the page among the parts, Migrations
+  and those after it a number on, and each translated index the same, in
+  its words, linking to the English page, as they do each part but
+  Getting started.
+- **Getting started's translations, current:** the paragraph of `tug new
+  -sqlite`, which v1.8.0 added, in Spanish, Japanese, Vietnamese and
+  Chinese, each translation's comment at the English it's made from.
+- **The page's code, held to an app:** each block of the page that's a
+  file, by the name its first line gives, written into an app `tug new
+  -sqlite` makes, whose tests, the page's own among them, pass: a test of
+  the CLI's, as `growsAMigration` adds a table to the auth app.
+- **Tests:** that one, and the site's check: each link and heading of
+  the page's, the index's parts in order in every language, and the
+  translations current.
+
+Choices, to settle before any code:
+
+- **A page of its own, before Migrations:** Migrations is how the tables
+  are made and changed; this page is the data in them, which the app
+  reads and writes at each request, so it comes first. Accounts keeps
+  the auth starter's own tables.
+- **The starters' way, not a library's:** the page writes queries as the
+  starters write theirs, `database/sql` and the app's own SQL, as the
+  Decisions keep an ORM out of the core, and says an app may take one.
+- **SQLite's SQL, and what the servers write differently:** a plain app
+  is made with one database, so the page shows SQLite's, the default,
+  and says beside it what Postgres and MySQL write otherwise, rather
+  than each query three times.
+- **The page's code run, not only shown:** a page of queries whose code
+  doesn't build, or whose SQL fails, teaches the wrong thing, and a test
+  that writes its files as the page names them keeps the two together.
+- **No release:** the guide is published from main, so the page is on
+  the website once it's pushed, and tug's code and the starters stay as
+  they are.
 
 ## Decisions
 
