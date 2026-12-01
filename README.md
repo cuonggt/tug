@@ -405,7 +405,7 @@ process that uses every core:
 
 | | Visits a second | p99 | First visits a second | p99 |
 |---|--:|--:|--:|--:|
-| **tug** | 60,061 | 4.38 ms | 56,146 | 5.09 ms |
+| **tug** | 47,137 | 5.54 ms | 44,114 | 6.43 ms |
 
 <!-- /bench:http -->
 
@@ -413,13 +413,13 @@ process that uses every core:
 
 | | Start | Memory, started | Memory, under load | Memory, after | Size |
 |---|--:|--:|--:|--:|--:|
-| **tug** | 15 ms | 6.4 MB | 19.9 MB | 19.3 MB | 9.6 MB |
+| **tug** | 14 ms | 5.9 MB | 18.7 MB | 18.7 MB | 9.7 MB |
 
 <!-- /bench:footprint -->
 
 <!-- bench:http-machine -->
 
-Measured 2026-10-05 on Apple M1 Max, 10 cores, 32 GB, macOS 27.0.1.
+Measured 2026-12-01 on Apple M1 Max, 10 cores, 32 GB, macOS 27.2.1.
 
 <!-- /bench:http-machine -->
 

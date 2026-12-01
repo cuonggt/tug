@@ -1,64 +1,64 @@
 {
   "go": {
-    "date": "2026-10-05",
+    "date": "2026-12-01",
     "machine": {
       "cpu": "Apple M1 Max",
       "cores": 10,
       "memory": "32 GB",
-      "os": "macOS 27.0.1"
+      "os": "macOS 27.2.1"
     },
     "go": "go1.26.1",
     "count": 10,
     "router": [
       {
         "name": "ServeMux",
-        "ns_op": 157.8,
+        "ns_op": 160.55,
         "bytes_op": 32,
         "allocs_op": 2
       },
       {
         "name": "tug",
-        "ns_op": 233.05,
-        "bytes_op": 176,
+        "ns_op": 233.5,
+        "bytes_op": 208,
         "allocs_op": 3
       }
     ],
     "visit": [
       {
         "name": "tug, App",
-        "ns_op": 7359,
-        "bytes_op": 5795,
-        "allocs_op": 38
+        "ns_op": 7332,
+        "bytes_op": 6209,
+        "allocs_op": 43
       },
       {
         "name": "tug's inertia, ServeMux",
-        "ns_op": 7005,
-        "bytes_op": 5281,
+        "ns_op": 6752,
+        "bytes_op": 5516,
         "allocs_op": 35
       }
     ],
     "first_visit": [
       {
         "name": "tug, App",
-        "ns_op": 10308.5,
-        "bytes_op": 12133,
-        "allocs_op": 52
+        "ns_op": 9984.5,
+        "bytes_op": 12568,
+        "allocs_op": 57
       },
       {
         "name": "tug's inertia, ServeMux",
-        "ns_op": 9555,
-        "bytes_op": 11618,
+        "ns_op": 9326.5,
+        "bytes_op": 11876,
         "allocs_op": 49
       }
     ]
   },
   "http": {
-    "date": "2026-10-05",
+    "date": "2026-12-01",
     "machine": {
       "cpu": "Apple M1 Max",
       "cores": 10,
       "memory": "32 GB",
-      "os": "macOS 27.0.1"
+      "os": "macOS 27.2.1"
     },
     "conns": 64,
     "warmup_s": 10,
@@ -70,38 +70,38 @@
         "server": "net/http, one process",
         "versions": [
           "Go 1.26.1",
-          "tug v0.39.0-10-ge286336"
+          "tug v1.9.2-5-gf393075"
         ],
         "visit": {
-          "requests": 600610,
-          "seconds": 10.000041917,
-          "per_second": 60060.74824336158,
+          "requests": 471368,
+          "seconds": 10.000020917,
+          "per_second": 47136.70140416167,
           "errors": 0,
-          "bytes": 2924,
-          "p50_ms": 0.628,
-          "p99_ms": 4.384,
-          "max_ms": 13.639
+          "bytes": 3074,
+          "p50_ms": 0.844,
+          "p99_ms": 5.536,
+          "max_ms": 61.23
         },
         "first_visit": {
-          "requests": 561465,
-          "seconds": 10.000004458,
-          "per_second": 56146.474969901465,
+          "requests": 441139,
+          "seconds": 10.000017958,
+          "per_second": 44113.82078040064,
           "errors": 0,
-          "bytes": 3205,
-          "p50_ms": 0.612,
-          "p99_ms": 5.088,
-          "max_ms": 14.929
+          "bytes": 3355,
+          "p50_ms": 0.828,
+          "p99_ms": 6.432,
+          "max_ms": 30.379
         }
       }
     ]
   },
   "footprint": {
-    "date": "2026-10-05",
+    "date": "2026-12-01",
     "machine": {
       "cpu": "Apple M1 Max",
       "cores": 10,
       "memory": "32 GB",
-      "os": "macOS 27.0.1"
+      "os": "macOS 27.2.1"
     },
     "memory": "footprint",
     "load_s": 10,
@@ -109,11 +109,11 @@
       {
         "name": "tug",
         "processes": 1,
-        "startup_ms": 14.568,
-        "memory_start_mib": 6.3912200927734375,
-        "memory_peak_mib": 19.89124298095703,
-        "memory_after_mib": 19.29749298095703,
-        "size_mib": 9.63243293762207
+        "startup_ms": 13.822,
+        "memory_start_mib": 5.906822204589844,
+        "memory_peak_mib": 18.734970092773438,
+        "memory_after_mib": 18.734970092773438,
+        "size_mib": 9.745271682739258
       }
     ]
   }

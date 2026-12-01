@@ -74,15 +74,15 @@ than.
 
 | | Visits a second | p99 | First visits a second | p99 |
 |---|--:|--:|--:|--:|
-| **tug** | 60,061 | 4.38 ms | 56,146 | 5.09 ms |
+| **tug** | 47,137 | 5.54 ms | 44,114 | 6.43 ms |
 
 <!-- /bench:http -->
 
 <!-- bench:http-setup -->
 
-Measured 2026-10-05 on Apple M1 Max, 10 cores, 32 GB, macOS 27.0.1: 64 connections, 10 seconds of warmup, then 3 rounds of 10 seconds, the median round's, with these versions and server:
+Measured 2026-12-01 on Apple M1 Max, 10 cores, 32 GB, macOS 27.2.1: 64 connections, 10 seconds of warmup, then 3 rounds of 10 seconds, the median round's, with these versions and server:
 
-- **tug**: Go 1.26.1, tug v0.39.0-10-ge286336; net/http, one process.
+- **tug**: Go 1.26.1, tug v1.9.2-5-gf393075; net/http, one process.
 
 <!-- /bench:http-setup -->
 
@@ -98,6 +98,11 @@ Measured 2026-10-05 on Apple M1 Max, 10 cores, 32 GB, macOS 27.0.1: 64 connectio
   in flight, each waits its turn at the cores.
 - **A real page does more**, such as a query or two. What the table shows
   is how much of each second tug leaves the app for its own work.
+- **A table is of one machine on one day**, which its setup line names.
+  The same app on the same machine answered a fifth fewer requests a
+  second in December than in October, with what tug does per request
+  unchanged, measured in the same process; so read a number against its
+  own setup line, not against an older table.
 
 ## Memory, startup and size
 
@@ -118,13 +123,13 @@ The same app, served as above, measured by `go run . footprint`:
 
 | | Start | Memory, started | Memory, under load | Memory, after | Size |
 |---|--:|--:|--:|--:|--:|
-| **tug** | 15 ms | 6.4 MB | 19.9 MB | 19.3 MB | 9.6 MB |
+| **tug** | 14 ms | 5.9 MB | 18.7 MB | 18.7 MB | 9.7 MB |
 
 <!-- /bench:footprint -->
 
 <!-- bench:footprint-setup -->
 
-Measured 2026-10-05 on Apple M1 Max, 10 cores, 32 GB, macOS 27.0.1, memory as macOS's footprint, the load 10 seconds of visits on 64 connections.
+Measured 2026-12-01 on Apple M1 Max, 10 cores, 32 GB, macOS 27.2.1, memory as macOS's footprint, the load 10 seconds of visits on 64 connections.
 
 <!-- /bench:footprint-setup -->
 
@@ -142,8 +147,8 @@ alone and through tug's App, as `New` makes it, with no middleware:
 
 | | ns a request | Bytes | Allocations |
 |---|--:|--:|--:|
-| ServeMux | 158 | 32 | 2 |
-| **tug** | 233 | 176 | 3 |
+| ServeMux | 161 | 32 | 2 |
+| **tug** | 234 | 208 | 3 |
 
 <!-- /bench:router -->
 
@@ -162,14 +167,14 @@ Inertia's own:
 
 | | A visit, µs | Bytes | Allocations | A first visit, µs | Bytes | Allocations |
 |---|--:|--:|--:|--:|--:|--:|
-| **tug, App** | 7.4 | 5,795 | 38 | 10.3 | 12,133 | 52 |
-| **tug's inertia, ServeMux** | 7.0 | 5,281 | 35 | 9.6 | 11,618 | 49 |
+| **tug, App** | 7.3 | 6,209 | 43 | 10.0 | 12,568 | 57 |
+| **tug's inertia, ServeMux** | 6.8 | 5,516 | 35 | 9.3 | 11,876 | 49 |
 
 <!-- /bench:inertia -->
 
 <!-- bench:go-setup -->
 
-Measured 2026-10-05 on Apple M1 Max, 10 cores, 32 GB, macOS 27.0.1, with Go 1.26.1: the median of 10 runs of each.
+Measured 2026-12-01 on Apple M1 Max, 10 cores, 32 GB, macOS 27.2.1, with Go 1.26.1: the median of 10 runs of each.
 
 <!-- /bench:go-setup -->
 

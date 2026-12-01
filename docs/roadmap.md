@@ -83,7 +83,7 @@ to 3.11.0, November 2026), written against
 | M74 | Accessibility, checked     | done   |
 | M75 | Routing, in four languages | done   |
 | M76 | Pages, in four languages   | done   |
-| M77 | The benchmarks, again      | later  |
+| M77 | The benchmarks, again      | done   |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -7916,7 +7916,7 @@ Choices made on the way:
 - **No release:** the guide is published from main, so the pages are on
   the website once pushed.
 
-## M77 · The benchmarks, again — later
+## M77 · The benchmarks, again — done
 
 `bench/results.json` was measured on 5 October 2026, on tug
 v0.39.0-10-ge286336 with Go 1.26.1, and the README's two tables,
@@ -7931,17 +7931,36 @@ are a measurement of code that isn't there. M77 measures tug again and
 writes what it finds, nothing else: no code of tug's changes, and
 there's no release.
 
-- **Measured again, all three:** `go run . go`, what tug adds to a
-  request over ServeMux and what its Inertia takes to render a page, by
-  `go test`'s own benchmarks, the median of ten; `go run . http`, the
-  app's visits and first visits a second over HTTP, 64 connections,
-  warmup and three rounds, the median round's; and `go run . footprint`,
-  its size, its startup and its memory around a load. One machine, with
-  nothing else running, as `bench/`'s own notes say, which is the
-  owner's to say when.
+- **Measured again, all three**, on 1 December 2026, on the machine
+  October's run used, an Apple M1 Max of 10 cores, with the same Go,
+  1.26.1, so what moved is tug's and the machine's, not the toolchain's:
+  `go run . go`, `http` and `footprint`, at October's settings.
+- **What tug does per request didn't move:** routing a request 233.05 ns
+  in October and 233.5 ns now, where ServeMux takes 157.8 and 160.55, so
+  what the App adds is 75 ns and then 73; rendering a page 7359 ns and
+  7332; a first visit 10308.5 ns and 9984.5. It allocates a little more
+  on the App's path, 38 allocations a visit and now 43, 52 a first visit
+  and now 57, some 420 bytes, which is what the milestones since put in
+  a request: the place for the route that answered, M29's, and the
+  request's language and direction, M45's and M50's.
+- **Lighter at rest:** it starts in 14 ms where it took 15, holds 5.9 MB
+  started where it held 6.4, and 18.7 MB under load and after, where it
+  held 19.9 and 19.3; its binary is 9.7 MB where it was 9.6.
+- **Fewer requests a second over HTTP, and not for anything tug does:**
+  47,137 visits a second where October measured 60,061, and 44,114 first
+  visits where it measured 56,146, their p99 5.54 ms and 6.43 where it
+  was 4.38 and 5.09. It isn't one noisy round: the load ran twice, ten
+  minutes apart, three rounds each, and the two runs' medians are 48,304
+  and 47,137 visits, 46,238 and 44,114 first visits, every round of the
+  six between 44,086 and 49,923. What it isn't is tug's own work, which
+  the `go` benchmarks measure in one process and which is unchanged.
+  What else changed on the machine, whose macOS went from 27.0.1 to
+  27.2.1 between the runs, this milestone doesn't say: it measures tug,
+  and tug's request path is where it would have shown.
 - **What the numbers are of:** the tug of the commit it's run on, said
-  by `versions.sh` as the setup lines have it, and the Go that builds
-  it, so a reader knows which tug answered that many requests.
+  by `versions.sh` as the setup lines have it, v1.9.2-5-gf393075 where
+  October's said v0.39.0-10-ge286336, and the Go that builds it, so a
+  reader knows which tug answered that many requests.
 - **Written where they're published:** `results.json`, then
   `writeDocs`, which puts each between the `<!-- bench:... -->` comments
   it belongs to: four tables and three notes of what they were measured
@@ -7949,29 +7968,42 @@ there's no release.
   and the home page's How fast, in each of the site's five languages,
   from the same file.
 - **What's said about them, as true as the numbers:** Benchmarks' prose
-  of what each measures and what it leaves out, and its Reading it, if
-  the shape of what's measured has moved; the README's line of what the
-  numbers are; and nothing compared with another framework, as the
-  Decisions have it.
-- **A note of what moved:** the roadmap's entry says what changed from
-  the October run and what in tug is the likely cause, so the next
-  reader of the tables knows whether a number is news.
+  of what each measures holds as it was, a visit's cookies among it,
+  which v1.9.0 only made truer, and its Reading it gains the bullet this
+  run earned: a table is of one machine on one day, which its setup line
+  names, and a number is read against that line rather than against an
+  older table.
 - **Tests:** `bench/`'s own, `go test ./...` there, which check that
   ServeMux and tug answer alike and that the load's reader reads an
   answer as the servers write it; `go run . check`, the app's page,
-  props and all, before any load; and the site's check and tests, the
-  home page's numbers in each language among them.
+  props and all, before any load, which answered both requests with it;
+  and the site's check and tests, the home page's numbers in each
+  language among them.
 
-Choices, to settle before any code:
+Choices made on the way:
 
 - **Measure, don't tune:** the milestone writes down what tug does
-  today. If a number is worse than October's, that's a finding for the
-  roadmap and a milestone of its own, not a change made in this one.
+  today. The numbers are published as measured, the slower ones too, and
+  nothing of tug's was changed to make them better.
 - **The same setup as October's:** 64 connections, 10 s of warmup, 3
-  rounds of 10 s, 10 runs of each Go benchmark, 5 cold starts, so the
-  two runs can be read against each other; a machine of its own is the
-  one thing that can't be held equal, and the setup lines say which it
-  was.
+  rounds of 10 s, 10 runs of each Go benchmark, 5 cold starts, and the
+  same Go, so the two runs can be read against each other; a machine of
+  its own is the one thing that can't be held equal, and the setup lines
+  say which it was.
+- **The load measured twice before it was believed:** a fifth fewer
+  requests a second is the kind of number to check, so it ran again
+  rather than go out on three rounds. Both runs agree, and the roadmap
+  has them both.
+- **The second run's numbers, not the kinder first:** the two runs are
+  of one setup, so the tables hold the one the file ended with rather
+  than the better of the two, and this entry says what the other
+  measured.
+- **Not chased past tug's own request path:** the `go` benchmarks say
+  what tug costs a request, and they didn't move, so there's nothing in
+  tug to find. Why the same binary answers fewer requests a second on
+  this machine than it did in October is the machine's question, and
+  would want the same tug measured on both its OS versions, which this
+  one can't be put back to.
 - **tug alone:** no other framework, and what tug adds measured over
   ServeMux, Go's own, as the Decisions and `bench/`'s notes have it.
 - **No release:** nothing of tug's code changes, and the website is
