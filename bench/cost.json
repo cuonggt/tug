@@ -24,5 +24,31 @@
 			"allocs": 3,
 			"bytes": 208
 		}
+	},
+	"linux/amd64 go1.26": {
+		"Inertia/first visit/tug's inertia, ServeMux": {
+			"allocs": 49,
+			"bytes": 11844
+		},
+		"Inertia/first visit/tug, App": {
+			"allocs": 57,
+			"bytes": 12536
+		},
+		"Inertia/visit/tug's inertia, ServeMux": {
+			"allocs": 35,
+			"bytes": 5511
+		},
+		"Inertia/visit/tug, App": {
+			"allocs": 43,
+			"bytes": 6201
+		},
+		"Router/ServeMux": {
+			"allocs": 2,
+			"bytes": 32
+		},
+		"Router/tug": {
+			"allocs": 3,
+			"bytes": 208
+		}
 	}
 }

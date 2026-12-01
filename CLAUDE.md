@@ -1812,7 +1812,8 @@ tests again with a migration of its own (`growsAMigration`), and reads
   that isn't the file's, or bytes past a fiftieth of it; `platform`, the
   `GOOS/GOARCH` and the Go's minor a count is kept under, which the test
   skips for when the file has none, having logged what it measured, so
-  CI's own are added from its log; `-update` writes them), with
+  CI's own are added from its log, though in CI (`inCI`) that's a
+  failure; `-update` writes them), with
   `cost_guard_test.go`, its own tests; `//go:build !race` on both, as the
   detector allocates of its own, which is why CI's bench job runs
   `go test -run Cost` without the flag beside its race run.
@@ -1898,5 +1899,7 @@ tug logs through `slog.Default()` and never sets it; that's the app's call.
   bytes within a fiftieth, times not at all. A change that costs a
   request an allocation fails CI's bench job until `go test -run Cost
   -update ./...` writes the new count, so the cost is a line of its diff.
-  The file is `//go:build !race`, as `-race` allocates of its own.
+  The file is `//go:build !race`, as `-race` allocates of its own, and a
+  platform the file hasn't skips on a developer's machine but fails in
+  CI, so the guard can't quietly stop guarding.
 - **Commit subjects are one line**, imperative.

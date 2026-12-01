@@ -6,6 +6,8 @@
 package main
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -40,6 +42,43 @@ func TestACaseThatAllocatesMoreIsAProblem(t *testing.T) {
 		for i, p := range c.problems {
 			if got[i] != p {
 				t.Errorf("%s: %q, want %q", c.why, got[i], p)
+			}
+		}
+	}
+}
+
+func TestAPlatformWithNoCountsFailsOnlyInCI(t *testing.T) {
+	t.Setenv("CI", "")
+	if inCI() {
+		t.Error("a run with CI empty is taken for CI's, so a machine without an entry would fail")
+	}
+	t.Setenv("CI", "true")
+	if !inCI() {
+		t.Error("a run with CI set isn't taken for CI's, so a platform it doesn't hold would skip there")
+	}
+}
+
+func TestEveryPlatformKeptAgreesOnWhatARequestAllocates(t *testing.T) {
+	kept, err := readCosts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) < 2 {
+		t.Skipf("%s has one platform; nothing to compare", costFile)
+	}
+	// The counts are the build's, not the machine's, so every platform in
+	// the file should allocate the same number of times a request; the
+	// bytes may differ, which is why they're held loosely.
+	var first string
+	for _, p := range slices.Sorted(maps.Keys(kept)) {
+		if first == "" {
+			first = p
+			continue
+		}
+		for _, name := range slices.Sorted(maps.Keys(kept[first])) {
+			a, b := kept[first][name], kept[p][name]
+			if a.Allocs != b.Allocs {
+				t.Errorf("%s allocates %d times on %s and %d on %s", name, a.Allocs, first, b.Allocs, p)
 			}
 		}
 	}

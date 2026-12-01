@@ -59,6 +59,11 @@ func platform() string {
 	return fmt.Sprintf("%s/%s go%s", runtime.GOOS, runtime.GOARCH, v)
 }
 
+// inCI says whether this is a run of CI's, which every runner says by
+// `CI`, as GitHub's does: there, a platform the file doesn't have is a
+// failure rather than a skip.
+func inCI() bool { return os.Getenv("CI") != "" }
+
 // A costCase is one case of the benchmarks, named as go test -bench names
 // it, so that a failure says which line of which table moved.
 type costCase struct {
@@ -104,6 +109,12 @@ func TestWhatARequestCosts(t *testing.T) {
 
 	want, ok := kept[here]
 	if !ok && !*update {
+		// Where CI measures, the file has to have the counts, or the guard
+		// would go on skipping and watch nothing, which is what it's for; a
+		// developer's own machine skips until it has an entry of its own.
+		if inCI() {
+			t.Fatalf("%s has no counts for %s, which CI holds to them: add them from the counts above", costFile, here)
+		}
 		t.Skipf("%s has no counts for %s, so this run holds nothing: add them from the counts above, or run go test -run Cost -update ./... here", costFile, here)
 	}
 

@@ -8028,10 +8028,13 @@ puts an allocation in every request says so on its own push.
 - **A baseline, committed:** `bench/cost.json`, each of the benchmarks'
   six cases with the allocations and the bytes a request takes, under
   the platform they were measured on, written by the run that changes
-  them, so the cost of a change is a line of its diff. Its first entry,
-  `darwin/arm64 go1.26`, is what M77 published: 2 allocations a request
-  through ServeMux and 3 through tug's App, 43 and 35 for a visit, 57
-  and 49 for a first visit.
+  them, so the cost of a change is a line of its diff. It holds the two
+  platforms tug is measured on, `darwin/arm64 go1.26` and CI's
+  `linux/amd64 go1.26`, which agree on every count, and those are what
+  M77 published: 2 allocations a request through ServeMux and 3 through
+  tug's App, 43 and 35 for a visit, 57 and 49 for a first visit. Their
+  bytes differ by a few hundredths of a percent, which is the fiftieth's
+  reason over again.
 - **A test that holds them:** `bench/cost_test.go`'s
   `TestWhatARequestCosts`, which measures each case through
   `testing.Benchmark` over `routers()`, `adapters()` and `serve`, the
@@ -8063,8 +8066,10 @@ puts an allocation in every request says so on its own push.
   allocation says so in its diff.
 - **Tests:** `cost_guard_test.go`, what the guard says of a count that
   moved, bytes inside a fiftieth and past it, a case that's new and one
-  that's gone, the platform key's shape, and that it measures the six
-  cases the benchmarks do; and the guard itself, proven end to end by
+  that's gone, the platform key's shape, that a platform the file hasn't
+  fails only in CI, that every platform it holds agrees on the counts,
+  and that it measures the six cases the benchmarks do; and the guard
+  itself, proven end to end by
   giving tug's route an allocation that escapes, at which it failed with
   "Router/tug allocates 5 times a request, where cost.json has 3", and
   passing twice in a row once it was taken out.
@@ -8098,9 +8103,16 @@ Choices made on the way:
   does.
 - **Measured before the platform is looked for:** so a run with no
   entry to hold still says what it measured. CI is `linux/amd64`, which
-  tug isn't developed on, so its first run skips and logs its counts,
-  and the entry that makes the gate bite there is added from that log,
-  in a commit of its own.
+  tug isn't developed on, so its first run logged its counts and held
+  them to nothing, and the entry that makes the gate bite there was
+  added from that log.
+- **A skip everywhere but CI:** a platform the file hasn't is a
+  developer's machine, which skips until it has an entry, and in CI it's
+  a failure (`inCI`, by `CI`, which every runner sets), since a guard
+  that skips where it's meant to gate watches nothing. That's the same
+  mistake as building it under `-race`, which the plan already named, so
+  it's shut the same way: the one place it must bite, it must find its
+  counts.
 - **No release:** nothing of tug's own code changes.
 
 ## Decisions
