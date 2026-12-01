@@ -84,6 +84,7 @@ to 3.11.0, November 2026), written against
 | M75 | Routing, in four languages | done   |
 | M76 | Pages, in four languages   | done   |
 | M77 | The benchmarks, again      | done   |
+| M78 | A request's cost, watched  | later  |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -8008,6 +8009,72 @@ Choices made on the way:
   ServeMux, Go's own, as the Decisions and `bench/`'s notes have it.
 - **No release:** nothing of tug's code changes, and the website is
   published from main, so the numbers are up once pushed.
+
+## M78 · A request's cost, watched — later
+
+M77 measured tug again and found its request path unchanged, which is
+the only reason the fifth fewer requests a second it also found could be
+said not to be tug's. Nothing but that run says so: CI's bench job runs
+`go vet` and the tests, which check that ServeMux and tug answer alike,
+and never runs a benchmark, so what a request costs is known when
+someone measures it by hand on a quiet machine, two months apart. What
+such a run can say for certain is the allocations: across those two
+months, two macOS versions and fourteen milestones, three of the six
+cases allocated exactly what they had, and the two that moved were
+tug's App gaining the route that answered and the request's language and
+direction. M78 holds those counts to a file, in CI, so a milestone that
+puts an allocation in every request says so on its own push.
+
+- **A baseline, committed:** `bench/cost.json`, each of the benchmarks'
+  six cases with the allocations and the bytes a request takes, written
+  by the run that changes them, so the cost of a change is a line of its
+  diff.
+- **A test that holds them:** `bench/cost_test.go`, which measures each
+  case through `testing.Benchmark` over `routers()`, `adapters()` and
+  `serve`, the benchmarks' own, so it watches what the published tables
+  measure; allocations are held exactly, and bytes within a fiftieth,
+  since a byte count moves with a string's length where a count doesn't.
+  A case that costs more fails, naming it, what it was and what it is,
+  and saying to run the test with `-update` when the change is meant.
+- **Not under the race detector:** `-race` allocates of its own, so the
+  file is `//go:build !race` and CI's bench job gains a run without it,
+  beside the race run it has; a guard that compiles away under the
+  flag CI happens to use would watch nothing.
+- **The platform it was written on:** a baseline entry says its
+  `GOOS/GOARCH` and the Go it was measured with, since either can move a
+  count, and the test skips, saying so, where the file has no entry;
+  CI's is written from CI, so the gate always runs there, and a
+  developer's machine gates once it has an entry of its own.
+- **Times measured, never gated:** the test prints each case's
+  nanoseconds for a reader, and holds nothing to them: a shared runner
+  can't keep a rate still, as M77's own numbers show, and the load and
+  the footprint stay a run on a quiet machine, by hand.
+- **Said where it matters:** Benchmarks, that the allocations are held
+  in CI and where the baseline is; `bench/`'s own notes, how to update
+  it; and a convention, that a change which costs a request an
+  allocation says so in its diff.
+- **Tests:** the guard itself, with a case given an allocation on
+  purpose, which it fails, and a platform key it hasn't, which it skips;
+  and `bench/`'s own, which keep working.
+
+Choices, to settle before any code:
+
+- **Allocations, not time:** a count is the same on every run of the
+  same build, and a rate isn't. M77's run is the evidence: `tug` routing
+  3 allocations in October and 3 now, its inertia 35 and 35 for a visit,
+  49 and 49 for a first, on two macOS versions two months apart, while
+  the rate fell a fifth.
+- **In `bench/`, not the root module:** the harness, the page it
+  renders and the tables it writes are there, and CI runs that module on
+  every push, so the guard sits with what it measures rather than beside
+  the code it watches.
+- **A baseline updated by hand, deliberately:** the test says to run it
+  with `-update`, so a request's new cost is a number a reviewer reads
+  in the diff, not something a run quietly writes.
+- **Six cases, tug's and ServeMux's:** the reference cases are held
+  too, so a count that moves because Go changed shows as Go's, not
+  tug's.
+- **No release:** nothing of tug's own code changes.
 
 ## Decisions
 
