@@ -1,0 +1,28 @@
+{
+	"darwin/arm64 go1.26": {
+		"Inertia/first visit/tug's inertia, ServeMux": {
+			"allocs": 49,
+			"bytes": 11870
+		},
+		"Inertia/first visit/tug, App": {
+			"allocs": 57,
+			"bytes": 12571
+		},
+		"Inertia/visit/tug's inertia, ServeMux": {
+			"allocs": 35,
+			"bytes": 5516
+		},
+		"Inertia/visit/tug, App": {
+			"allocs": 43,
+			"bytes": 6210
+		},
+		"Router/ServeMux": {
+			"allocs": 2,
+			"bytes": 32
+		},
+		"Router/tug": {
+			"allocs": 3,
+			"bytes": 208
+		}
+	}
+}

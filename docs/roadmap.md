@@ -84,7 +84,7 @@ to 3.11.0, November 2026), written against
 | M75 | Routing, in four languages | done   |
 | M76 | Pages, in four languages   | done   |
 | M77 | The benchmarks, again      | done   |
-| M78 | A request's cost, watched  | later  |
+| M78 | A request's cost, watched  | done   |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -8010,7 +8010,7 @@ Choices made on the way:
 - **No release:** nothing of tug's code changes, and the website is
   published from main, so the numbers are up once pushed.
 
-## M78 · A request's cost, watched — later
+## M78 · A request's cost, watched — done
 
 M77 measured tug again and found its request path unchanged, which is
 the only reason the fifth fewer requests a second it also found could be
@@ -8026,38 +8026,47 @@ direction. M78 holds those counts to a file, in CI, so a milestone that
 puts an allocation in every request says so on its own push.
 
 - **A baseline, committed:** `bench/cost.json`, each of the benchmarks'
-  six cases with the allocations and the bytes a request takes, written
-  by the run that changes them, so the cost of a change is a line of its
-  diff.
-- **A test that holds them:** `bench/cost_test.go`, which measures each
-  case through `testing.Benchmark` over `routers()`, `adapters()` and
-  `serve`, the benchmarks' own, so it watches what the published tables
-  measure; allocations are held exactly, and bytes within a fiftieth,
-  since a byte count moves with a string's length where a count doesn't.
-  A case that costs more fails, naming it, what it was and what it is,
-  and saying to run the test with `-update` when the change is meant.
+  six cases with the allocations and the bytes a request takes, under
+  the platform they were measured on, written by the run that changes
+  them, so the cost of a change is a line of its diff. Its first entry,
+  `darwin/arm64 go1.26`, is what M77 published: 2 allocations a request
+  through ServeMux and 3 through tug's App, 43 and 35 for a visit, 57
+  and 49 for a first visit.
+- **A test that holds them:** `bench/cost_test.go`'s
+  `TestWhatARequestCosts`, which measures each case through
+  `testing.Benchmark` over `routers()`, `adapters()` and `serve`, the
+  benchmarks' own, so it watches what the published tables measure;
+  allocations are held exactly, and bytes within a fiftieth, since a
+  byte count moves with a string's length where a count doesn't. A case
+  whose cost isn't the file's fails, naming it, what the file has and
+  what it measured, and saying to run the test with `-update` when the
+  change is meant.
 - **Not under the race detector:** `-race` allocates of its own, so the
-  file is `//go:build !race` and CI's bench job gains a run without it,
-  beside the race run it has; a guard that compiles away under the
-  flag CI happens to use would watch nothing.
-- **The platform it was written on:** a baseline entry says its
-  `GOOS/GOARCH` and the Go it was measured with, since either can move a
-  count, and the test skips, saying so, where the file has no entry;
-  CI's is written from CI, so the gate always runs there, and a
-  developer's machine gates once it has an entry of its own.
-- **Times measured, never gated:** the test prints each case's
+  file is `//go:build !race` and CI's bench job runs `go test -run Cost`
+  without it, beside the race run it has; a guard that compiles away
+  under the flag CI happens to use would watch nothing.
+- **The platform it was written on:** an entry is keyed by its
+  `GOOS/GOARCH` and the Go's minor, since either can move a count, and
+  the test skips where the file has no entry, having measured and logged
+  the counts first, so a platform tug isn't developed on is added from
+  its own log rather than guessed at.
+- **Times measured, never gated:** the test logs each case's
   nanoseconds for a reader, and holds nothing to them: a shared runner
   can't keep a rate still, as M77's own numbers show, and the load and
   the footprint stay a run on a quiet machine, by hand.
-- **Said where it matters:** Benchmarks, that the allocations are held
-  in CI and where the baseline is; `bench/`'s own notes, how to update
-  it; and a convention, that a change which costs a request an
+- **Said where it matters:** Benchmarks, that the counts are held in CI
+  and the times aren't; `bench/`'s commands in CLAUDE.md, how to update
+  the file; and a convention, that a change which costs a request an
   allocation says so in its diff.
-- **Tests:** the guard itself, with a case given an allocation on
-  purpose, which it fails, and a platform key it hasn't, which it skips;
-  and `bench/`'s own, which keep working.
+- **Tests:** `cost_guard_test.go`, what the guard says of a count that
+  moved, bytes inside a fiftieth and past it, a case that's new and one
+  that's gone, the platform key's shape, and that it measures the six
+  cases the benchmarks do; and the guard itself, proven end to end by
+  giving tug's route an allocation that escapes, at which it failed with
+  "Router/tug allocates 5 times a request, where cost.json has 3", and
+  passing twice in a row once it was taken out.
 
-Choices, to settle before any code:
+Choices made on the way:
 
 - **Allocations, not time:** a count is the same on every run of the
   same build, and a rate isn't. M77's run is the evidence: `tug` routing
@@ -8074,6 +8083,21 @@ Choices, to settle before any code:
 - **Six cases, tug's and ServeMux's:** the reference cases are held
   too, so a count that moves because Go changed shows as Go's, not
   tug's.
+- **A count that falls fails too**, where the plan had only a rise do:
+  a file that says more than a request costs is as untrue as one that
+  says less, and a later rise back to it would pass unseen. The message
+  says which way it moved, and `-update` takes either.
+- **Bytes with a fiftieth of room, and the reason for it:** writing the
+  first entry showed the bytes a request allocates moving a few between
+  runs where the counts didn't, 6,209 and then 6,210 for a visit, so
+  they're held loosely and the counts exactly. That's the whole design
+  in one line: hold what the build decides, report what the machine
+  does.
+- **Measured before the platform is looked for:** so a run with no
+  entry to hold still says what it measured. CI is `linux/amd64`, which
+  tug isn't developed on, so its first run skips and logs its counts,
+  and the entry that makes the gate bite there is added from that log,
+  in a commit of its own.
 - **No release:** nothing of tug's own code changes.
 
 ## Decisions

@@ -193,8 +193,10 @@ jobs:
   # tug answer the benchmarks' request alike, that tug's App and its
   # inertia package render the same page, and the load's reader of
   # responses.
-  # The benchmarks themselves run by hand, on a machine with nothing else
+  # The benchmarks' times run by hand, on a machine with nothing else
   # running: a runner's numbers would be its neighbours' as much as its own.
+  # What a request allocates is the build's, so that this job holds, to
+  # bench/cost.json.
   bench:
     name: bench
     runs-on: ubuntu-24.04
@@ -210,6 +212,10 @@ jobs:
           cache-dependency-path: bench/go.sum
       - run: go vet ./...
       - run: go test -race ./...
+      # Without -race, which allocates of its own, so the guard is built at
+      # all: cost_test.go is //go:build !race.
+      - name: what a request costs
+        run: go test -run Cost ./...
 
   e2e:
     name: e2e (examples/inertia)

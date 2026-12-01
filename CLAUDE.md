@@ -378,6 +378,8 @@ go run . go                               # tug beside ServeMux, and its Inertia
 go run . setup && go run . http           # tug's app under load: needs Go alone
 go run . footprint                        # the app's memory, startup and size
 go test ./...                             # what CI runs: ServeMux and tug answer alike, and the load's reader
+go test -run Cost ./...                   # what a request allocates, held to cost.json, as CI's bench job holds it
+go test -run Cost -update ./...           # cost.json again, for this platform, when a change is meant to cost more
 ```
 
 Manual runs should set `ADDR=127.0.0.1:...`: the default `:8080` listens on
@@ -1804,6 +1806,16 @@ tests again with a migration of its own (`growsAMigration`), and reads
   with `discard`, a writer that keeps nothing); `inertia_test.go`: the
   page through tug's App and its `inertia` package on ServeMux
   (`adapters`), a visit and a first visit, read back by `pageOf`.
+  `cost_test.go`: what a request allocates, held to `cost.json`
+  (`TestWhatARequestCosts`, `costCases` over the benchmarks' own routers,
+  adapters and requests, through `testing.Benchmark`; `moved`, a count
+  that isn't the file's, or bytes past a fiftieth of it; `platform`, the
+  `GOOS/GOARCH` and the Go's minor a count is kept under, which the test
+  skips for when the file has none, having logged what it measured, so
+  CI's own are added from its log; `-update` writes them), with
+  `cost_guard_test.go`, its own tests; `//go:build !race` on both, as the
+  detector allocates of its own, which is why CI's bench job runs
+  `go test -run Cost` without the flag beside its race run.
   `main.go`: the commands, `setup`, `check`, `go`, `http`, `footprint` and
   `docs`, each run's results in place of the last's. `gobench.go`:
   `runGo`, `go test -bench` `-count` times, its lines read
@@ -1880,4 +1892,11 @@ tug logs through `slog.Default()` and never sets it; that's the app's call.
   print never changes from run to run. `TestEachPackageHasAnExample`, in
   `packages_test.go`, fails for a package outside `internal/`, `cmd/`
   and `examples/` without one.
+- **A request's allocations are watched.** `bench/cost.json` has what
+  each of the benchmarks' cases allocates, by the platform and the Go it
+  was measured on, and `bench/cost_test.go` holds them: counts exactly,
+  bytes within a fiftieth, times not at all. A change that costs a
+  request an allocation fails CI's bench job until `go test -run Cost
+  -update ./...` writes the new count, so the cost is a line of its diff.
+  The file is `//go:build !race`, as `-race` allocates of its own.
 - **Commit subjects are one line**, imperative.

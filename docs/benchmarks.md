@@ -138,6 +138,13 @@ Measured 2026-12-01 on Apple M1 Max, 10 cores, 32 GB, macOS 27.2.1, memory as ma
 The Go benchmarks run with `go test`, each as many times as `-count` says,
 and the tables have each one's median.
 
+The times here are of one machine, as the ones over HTTP are. The
+allocations aren't: the same build allocates the same number of times a
+request on every run, so CI holds these counts to `bench/cost.json`, by
+the platform and the Go they were measured on, and a change that costs a
+request an allocation fails until the file says so. Its times are left
+out; nothing is held to them.
+
 ### What tug adds to a request
 
 One route, `GET /posts/{id}`, answering the ID as text, through ServeMux
