@@ -8049,7 +8049,10 @@ puts an allocation in every request says so on its own push.
   `GOOS/GOARCH` and the Go's minor, since either can move a count, and
   the test skips where the file has no entry, having measured and logged
   the counts first, so a platform tug isn't developed on is added from
-  its own log rather than guessed at.
+  its own log rather than guessed at. CI's step runs with `-v`, since
+  `go test` keeps a passing or skipped test's log to itself, and the
+  counts would otherwise be measured and thrown away, as its first run
+  did.
 - **Times measured, never gated:** the test logs each case's
   nanoseconds for a reader, and holds nothing to them: a shared runner
   can't keep a rate still, as M77's own numbers show, and the load and

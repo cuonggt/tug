@@ -213,9 +213,11 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       # Without -race, which allocates of its own, so the guard is built at
-      # all: cost_test.go is //go:build !race.
+      # all: cost_test.go is //go:build !race. With -v, so the counts it
+      # measured are in the log even when it holds them to nothing, which
+      # is how a platform's first entry is written.
       - name: what a request costs
-        run: go test -run Cost ./...
+        run: go test -run Cost -v ./...
 
   e2e:
     name: e2e (examples/inertia)
