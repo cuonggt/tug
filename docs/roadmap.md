@@ -83,6 +83,7 @@ to 3.11.0, November 2026), written against
 | M74 | Accessibility, checked     | done   |
 | M75 | Routing, in four languages | done   |
 | M76 | Pages, in four languages   | done   |
+| M77 | The benchmarks, again      | later  |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -7914,6 +7915,67 @@ Choices made on the way:
   for a change to the page's words.
 - **No release:** the guide is published from main, so the pages are on
   the website once pushed.
+
+## M77 · The benchmarks, again — later
+
+`bench/results.json` was measured on 5 October 2026, on tug
+v0.39.0-10-ge286336 with Go 1.26.1, and the README's two tables,
+Benchmarks' four, and the website's home page say what it holds. tug is
+v1.9.2 now, on Go 1.27.4, and what a request does has changed since:
+v1.9.0 stopped writing the session's cookie with every response, which
+the bench app, an app `tug new` makes, does on every visit, and v0.40.0
+to v1.9.2 added TLS, server-side sessions, a page's own language and
+words, live props, compressed assets, the DevTools hooks and the rest,
+each of them work the app now carries. So the numbers on the front page
+are a measurement of code that isn't there. M77 measures tug again and
+writes what it finds, nothing else: no code of tug's changes, and
+there's no release.
+
+- **Measured again, all three:** `go run . go`, what tug adds to a
+  request over ServeMux and what its Inertia takes to render a page, by
+  `go test`'s own benchmarks, the median of ten; `go run . http`, the
+  app's visits and first visits a second over HTTP, 64 connections,
+  warmup and three rounds, the median round's; and `go run . footprint`,
+  its size, its startup and its memory around a load. One machine, with
+  nothing else running, as `bench/`'s own notes say, which is the
+  owner's to say when.
+- **What the numbers are of:** the tug of the commit it's run on, said
+  by `versions.sh` as the setup lines have it, and the Go that builds
+  it, so a reader knows which tug answered that many requests.
+- **Written where they're published:** `results.json`, then
+  `writeDocs`, which puts each between the `<!-- bench:... -->` comments
+  it belongs to: four tables and three notes of what they were measured
+  on in `docs/benchmarks.md`, and two tables and one note in the README;
+  and the home page's How fast, in each of the site's five languages,
+  from the same file.
+- **What's said about them, as true as the numbers:** Benchmarks' prose
+  of what each measures and what it leaves out, and its Reading it, if
+  the shape of what's measured has moved; the README's line of what the
+  numbers are; and nothing compared with another framework, as the
+  Decisions have it.
+- **A note of what moved:** the roadmap's entry says what changed from
+  the October run and what in tug is the likely cause, so the next
+  reader of the tables knows whether a number is news.
+- **Tests:** `bench/`'s own, `go test ./...` there, which check that
+  ServeMux and tug answer alike and that the load's reader reads an
+  answer as the servers write it; `go run . check`, the app's page,
+  props and all, before any load; and the site's check and tests, the
+  home page's numbers in each language among them.
+
+Choices, to settle before any code:
+
+- **Measure, don't tune:** the milestone writes down what tug does
+  today. If a number is worse than October's, that's a finding for the
+  roadmap and a milestone of its own, not a change made in this one.
+- **The same setup as October's:** 64 connections, 10 s of warmup, 3
+  rounds of 10 s, 10 runs of each Go benchmark, 5 cold starts, so the
+  two runs can be read against each other; a machine of its own is the
+  one thing that can't be held equal, and the setup lines say which it
+  was.
+- **tug alone:** no other framework, and what tug adds measured over
+  ServeMux, Go's own, as the Decisions and `bench/`'s notes have it.
+- **No release:** nothing of tug's code changes, and the website is
+  published from main, so the numbers are up once pushed.
 
 ## Decisions
 
