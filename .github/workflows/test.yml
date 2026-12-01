@@ -47,7 +47,9 @@ jobs:
       matrix:
         go: ['1.26.x', stable]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Over the 15 minutes go test is given a package, so that a package
+    # which hangs is Go's to report, not the runner's to cut off.
+    timeout-minutes: 25
     services:
       # MinIO's own images are gone from Docker Hub; Bitnami's last is kept.
       minio:
@@ -114,7 +116,14 @@ jobs:
           if [ -n "$unformatted" ]; then
             echo "not gofmt'd:"; echo "$unformatted"; exit 1
           fi
-      - run: go test -race ./...
+      # -timeout over Go's own 10 minutes a package: cmd/tug's tests make
+      # apps with tug new, npm install and all, and upgrade one from an
+      # older tug, which fetches modules, and a slow runner has taken them
+      # past 10 minutes where they usually take half of it. It stays under
+      # the job's timeout-minutes on purpose, so that Go is the one to give
+      # up and says which test was running, where the runner killing the
+      # job says nothing.
+      - run: go test -race -timeout 15m ./...
 
   # What's changed of the API since the last release, by gorelease, which
   # reads the module by apidiff's rules: a method added to an interface an
