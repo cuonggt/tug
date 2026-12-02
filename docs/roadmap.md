@@ -85,6 +85,7 @@ to 3.11.0, November 2026), written against
 | M76 | Pages, in four languages   | done   |
 | M77 | The benchmarks, again      | done   |
 | M78 | A request's cost, watched  | done   |
+| M79 | Social login               | later  |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -8114,6 +8115,127 @@ Choices made on the way:
   it's shut the same way: the one place it must bite, it must find its
   counts.
 - **No release:** nothing of tug's own code changes.
+
+## M79 · Social login — later
+
+The auth starter has every way into an account but the one almost every
+app with accounts offers. A password, since M7; a passkey, since M13,
+which logs in and confirms it's the user; an account with no password at
+all, since M46, registered from a link mailed to its email; a code from
+the phone after either, and a recovery code when the phone has gone; a
+reset link; an API token, for `/api`; and since M44 a row of each login,
+which the security page lists as the browsers the account is logged in
+from. There is no "Continue with Google". tug has what the flow needs
+underneath and nothing of the flow itself: a session that keeps a
+ceremony's challenge for `auth.Passkeys`, answered once and dropped by
+`Login`; M46's landing place, an account verified with no password, an
+empty hash, which `addWithPasskey` makes in each layer; `a.logIn`, which
+writes the login's row, the browser's, and the `new-login` notification
+of a browser the account hasn't used; the `locale` column, written as an
+account is made; the throttles counted in the app's database; and
+`storage`, for the photo. M79 adds the flow to package `auth`, and to
+the starter the buttons, an `identities` table, and the linking and
+unlinking a security page needs.
+
+- **The flow, in package auth:** `Social`, the authorization code with
+  PKCE, as `Passkeys` is the ceremony: `Start`, which keeps the state
+  and the verifier in the session and gives back the URL to send the
+  browser to, and `Finish`, which takes the state and the code and gives
+  back an `Identity` — the provider's own subject, which outlives a
+  change of email, the email, whether the provider says it is verified,
+  the name, and a picture. A `Provider` is its two endpoints, its scopes
+  and how it reads an identity; `Google` and `GitHub` are written, and an
+  app's own provider is a `Provider` of its own.
+- **The ceremony, once:** the state and the verifier go in the session
+  under a key of auth's own, answered once within `Social.Lifetime` and
+  dropped by `Login`, so a code sent twice, a state that isn't the
+  session's, and a callback with no ceremony behind it each fail before
+  an account is looked for.
+- **Logging in:** the login and register pages carry a button for each
+  provider the app has set up, and the callback logs in the account the
+  identity belongs to through `a.logIn`, with its row, its browser and
+  its notification, as every other way in does, and asks for the second
+  factor after it when the account has one, as a reset link does.
+- **An account made:** an identity the provider says is verified, whose
+  email has no account, makes one, verified, with no password, by
+  `addWithIdentity` in each layer, as `addWithPasskey` does, in the
+  asking browser's language, and logs in; the identity is its first.
+- **An email that has an account:** the callback doesn't log in and
+  doesn't link. It says to log in and link the provider on the security
+  page, so no account is handed over on a provider's word about an email
+  its owner never proved to this app.
+- **Linking, on the security page:** beside the passkeys and the
+  browsers, each provider the account has linked, with when it was added
+  and last used; one added by the same flow, behind
+  `passwordConfirmed`, as the page's other changes are; and one
+  removed, but the last way into an account with no password and no
+  passkey, which is M46's rule again.
+- **Told of:** `identity-added` and `identity-removed`, in the bell and
+  by mail, kept in `a.notify`'s transaction, as `passkey-added` is,
+  since either changes who can get into the account.
+- **The providers an app has:** `env.Providers`, from
+  `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, `GITHUB_*`, and the
+  redirect `a.routes.AbsoluteURL` builds, with none set up being none,
+  as `Breaches` is nil without `CHECK_BREACHED_PASSWORDS`: an app with
+  no provider shows no button, and a callback for a provider it hasn't
+  is a 404. A plain app has none of it, as it has no accounts.
+- **Throttled:** the asks and the callbacks counted by `c.IP()`, in the
+  database, as `logins` is, so neither is somewhere to hammer.
+- **The guide:** Accounts gains Social login, what a provider needs and
+  what the starter does with an identity; package auth's page gains
+  `Social`, `Provider` and `Identity`; and the README's line of what the
+  starter has.
+- **Tests:** in package auth, against a provider in the test's own
+  server: the URL `Start` builds, its state and challenge; `Finish` on a
+  code, and on one sent twice, a state that isn't the session's, a
+  ceremony expired, a provider that answers an error, and an identity
+  with no subject; and each written provider's reading of its own
+  answer. In the starter's `social_test.go`: an account made verified
+  with no password, logged in, told of nothing; an identity logging that
+  account in after, with the row, the browser and the notification; an
+  email that has an account refused, with its flash; an identity the
+  provider doesn't call verified refused; the second factor asked; the
+  linking and unlinking, behind a password confirmed, each told of; the
+  last way in kept; and the throttle. In the browser suite,
+  `social.spec.ts`, in each frontend, against a provider the suite
+  runs itself: registering, logging out and in, linking and unlinking;
+  and `accessibility.spec.ts` gains the pages it changed.
+- **A migration of its own:** `create_identities` in each layer, as the
+  passkeys' table is — the user, the provider, the subject under a
+  unique index of the two, the email, and when it was made and last
+  used — never touching a released file, with its three lines added to
+  `migrations.sha256`, so `tug upgrade` lists it for an app as it is.
+
+Choices, to settle before any code:
+
+- **In package auth, not a package of its own:** auth is the parts of
+  accounts where a slip is a security hole, which this is, and it
+  already owns the `tug.auth.*` keys the ceremony needs and already
+  fetches, as `PwnedPasswords` does. An `Identity` is no more a user
+  than a passkey is, so auth still has no idea what one is.
+- **No JWT, and no key fetch:** an `id_token` that comes straight back
+  from the provider's token endpoint, over TLS, to a client that sent
+  its secret, is read for its claims and never verified, which OIDC
+  allows for exactly that case, so nothing has to parse JWS or fetch a
+  provider's keys; a provider with no `id_token`, as GitHub, is read
+  from its userinfo endpoint instead. The claims of a token that arrived
+  any other way are never read.
+- **No `golang.org/x/oauth2`:** the flow is a redirect, a POST and a
+  GET. The library doesn't do the OIDC half, so it would save less code
+  than configuring it costs, and tug stays on the standard library.
+- **An unverified email is refused, not mailed a link:** Google and
+  GitHub both say whether the email is verified, so the refusal is rare,
+  and M46's mailed link is already how someone proves an email to this
+  app. If it turns out to be worth it, the link is where it goes.
+- **The subject, not the email, is the identity:** a provider's email
+  changes and can be reassigned; its subject doesn't. The email is kept
+  beside it for the page to show, and is never what the row is found by.
+- **The photo, fetched once or left alone:** a provider's picture put on
+  the app's disk as the account is made, by a job, so the page shows the
+  app's own signed link and no provider's origin goes in `img-src`; or
+  no photo, and the profile page as it is. The first if the job is small.
+- **Released as v1.10.0:** `Social`, `Provider` and `Identity` are
+  added, nothing changes, so gorelease's job reports a minor.
 
 ## Decisions
 
