@@ -1,0 +1,364 @@
+package main
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/cuonggt/tug/auth"
+	"github.com/cuonggt/tug/auth/passkeytest"
+	"github.com/cuonggt/tug/tugtest"
+)
+
+// The tests run the provider themselves, as the flow is the app sending
+// the browser to it and the browser coming back with a code: provider is
+// the site people log in with, which the app calls google.
+
+// provider stands in for that site: its token endpoint answers with an
+// id_token whose claims are whoever the test says logged in, as Google's
+// does.
+type provider struct {
+	server *httptest.Server
+	who    auth.Identity // whoever it says logged in
+	asked  url.Values    // the form of the app's last request to it
+}
+
+func newProvider(t *testing.T) *provider {
+	t.Helper()
+	p := &provider{who: auth.Identity{Subject: "1234", Email: "ann@elsewhere.example", Verified: true, Name: "Ann Lee"}}
+	p.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Error(err)
+			return
+		}
+		p.asked = r.Form
+		claims, err := json.Marshal(map[string]any{
+			"sub":            p.who.Subject,
+			"email":          p.who.Email,
+			"email_verified": p.who.Verified,
+			"name":           p.who.Name,
+		})
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		// A token of three parts, the middle one the claims: the app reads
+		// them and leaves the signature, the token having come straight
+		// back from here, to a request that carried the app's secret.
+		token := "header." + base64.RawURLEncoding.EncodeToString(claims) + ".signature"
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"access_token":"a-token","id_token":%q}`, token)
+	}))
+	t.Cleanup(p.server.Close)
+	return p
+}
+
+// newAppWithProvider is the app set up with one provider, the test's own.
+func newAppWithProvider(t *testing.T) (*testApp, *provider) {
+	t.Helper()
+	p := newProvider(t)
+	app := startApp(t, testDB(t), [][]byte{key(1)}, nil, func(e *env) {
+		e.Providers = []*auth.Social{{
+			Provider: auth.Provider{
+				Name:     "google",
+				AuthURL:  p.server.URL + "/authorize",
+				TokenURL: p.server.URL + "/token",
+				Scopes:   []string{"openid", "email", "profile"},
+			},
+			ClientID:     "an-id",
+			ClientSecret: "a-secret",
+		}}
+	})
+	return app, p
+}
+
+// asked is the query the ask sent the browser c to the provider with.
+func asked(t *testing.T, c *tugtest.Client) url.Values {
+	t.Helper()
+	r := c.Get("/auth/google")
+	to, err := url.Parse(r.Location())
+	if err != nil || to.Query().Get("state") == "" {
+		t.Fatalf("the ask sent the browser to %v: %v", r, err)
+	}
+	return to.Query()
+}
+
+// back is the provider sending the browser back with a code, and the
+// state the ask gave it, as it does once the person has said yes.
+func back(t *testing.T, c *tugtest.Client, sent url.Values) *tugtest.Response {
+	t.Helper()
+	return c.Get("/auth/google/callback?" + url.Values{"code": {"a-code"}, "state": {sent.Get("state")}}.Encode())
+}
+
+// withProvider is the whole flow in the browser c: the ask, and the
+// callback the provider sends it back to.
+func withProvider(t *testing.T, c *tugtest.Client) *tugtest.Response {
+	t.Helper()
+	return back(t, c, asked(t, c))
+}
+
+// identitiesOf are the accounts somewhere else that c's security page
+// lists.
+func identitiesOf(t *testing.T, c *tugtest.Client) []Identity {
+	t.Helper()
+	return tugtest.Props(c.Get("/settings/security"), Security).Identities
+}
+
+func TestAnIdentityWhoseEmailHasNoAccountMakesOneAndLogsIn(t *testing.T) {
+	app, p := newAppWithProvider(t)
+	c := app.client()
+	r := withProvider(t, c)
+	if r.Location() != "/dashboard" {
+		t.Fatalf("the callback: %v", r)
+	}
+	// Verified, as the provider says the email is, and with no password:
+	// the identity is the account's way in, as a passkey is M46's.
+	u := user(r.Follow())
+	if u == nil || u.Email != p.who.Email || u.Name != "Ann Lee" || u.EmailVerifiedAt == nil || u.Password {
+		t.Fatalf("the account it made: %+v", u)
+	}
+	if listed := identitiesOf(t, c); len(listed) != 1 || listed[0].Label != "Google" || listed[0].Email != p.who.Email {
+		t.Errorf("the account's identities: %+v", listed)
+	}
+	// The code was swapped with the verifier the ask kept in the session,
+	// which the provider never saw: PKCE.
+	if p.asked.Get("grant_type") != "authorization_code" || p.asked.Get("code") != "a-code" || p.asked.Get("code_verifier") == "" {
+		t.Errorf("what the app sent the provider: %v", p.asked)
+	}
+	// Registering tells of nothing: the account is new, and whoever made
+	// it is here.
+	app.outbox.None(t)
+	if n := unread(c); n != 0 {
+		t.Errorf("%d notifications after registering", n)
+	}
+}
+
+func TestAnIdentityLogsInTheAccountItMade(t *testing.T) {
+	app, _ := newAppWithProvider(t)
+	withProvider(t, app.client())
+	// Another browser, which the account hasn't been logged in from.
+	c := app.client()
+	r := withProvider(t, c)
+	if r.Location() != "/dashboard" || user(r.Follow()) == nil {
+		t.Fatalf("logging in again: %v", r)
+	}
+	// With the login's row, as every other way in writes, and when the
+	// identity was last used.
+	if listed := browsersOf(t, c); len(listed) != 2 {
+		t.Errorf("the browsers it's logged in from: %+v", listed)
+	}
+	if listed := identitiesOf(t, c); len(listed) != 1 || listed[0].LastUsedAt == nil {
+		t.Errorf("the account's identities: %+v", listed)
+	}
+	// And the notification of a login from a browser it hasn't been
+	// logged in from before.
+	if m := app.outbox.Next(t); m.Subject != "A new login to your "+appName+" account" {
+		t.Errorf("the mail: %q", m.Subject)
+	}
+}
+
+func TestAnIdentityWhoseEmailHasAnAccountNeitherLogsInNorLinks(t *testing.T) {
+	app, p := newAppWithProvider(t)
+	app.verifiedUser("Ann", "ann@example.com", "correct horse")
+	p.who.Email = "ann@example.com"
+	c := app.client()
+	r := withProvider(t, c)
+	if r.Location() != "/login" {
+		t.Fatalf("the callback: %v", r)
+	}
+	// No account is handed over on a provider's word about an email its
+	// owner never showed this app: it says to log in and link it.
+	r = r.Follow()
+	if msg, _ := r.Page.Flash["error"].(string); !strings.HasPrefix(msg, "That email has an account already") || user(r) != nil {
+		t.Fatalf("what it said: %q, user %v", msg, user(r))
+	}
+	if listed := identitiesOf(t, app.loggedIn("ann@example.com", "correct horse")); len(listed) != 0 {
+		t.Errorf("the account's identities: %+v", listed)
+	}
+}
+
+func TestAnIdentityTheProviderDoesntCallVerifiedMakesNoAccount(t *testing.T) {
+	app, p := newAppWithProvider(t)
+	p.who.Verified = false
+	c := app.client()
+	r := withProvider(t, c)
+	if r.Location() != "/register" {
+		t.Fatalf("the callback: %v", r)
+	}
+	r = r.Follow()
+	if msg, _ := r.Page.Flash["error"].(string); !strings.HasPrefix(msg, "Google hasn't verified that email") || user(r) != nil {
+		t.Fatalf("what it said: %q, user %v", msg, user(r))
+	}
+}
+
+func TestALoginWithAProviderAsksForTheCodeFromThePhoneToo(t *testing.T) {
+	app, _ := newAppWithProvider(t)
+	c := app.verifiedUser("Ann", "ann@example.com", "correct horse")
+	secret, _ := turnOnTwoFactor(t, app, c)
+	if r := withProvider(t, c); r.Location() != "/settings/security" {
+		t.Fatalf("linking it: %v", r)
+	}
+	// The provider says who it is; the code comes after, as it does after
+	// the password, since a login somewhere else is one factor, not two.
+	other := app.client()
+	r := withProvider(t, other)
+	if r.Location() != "/two-factor-challenge" || user(r.Follow()) != nil {
+		t.Fatalf("logging in with the provider: %v", r)
+	}
+	r = other.Post("/two-factor-challenge", map[string]any{"code": nextCode(t, app, secret)})
+	if r.Location() != "/dashboard" || user(r.Follow()) == nil {
+		t.Fatalf("with the code: %v", r)
+	}
+}
+
+func TestLinkingAnAccountAndUnlinkingItAreEachToldOf(t *testing.T) {
+	app, p := newAppWithProvider(t)
+	c := app.verifiedUser("Ann", "ann@example.com", "correct horse")
+	r := withProvider(t, c)
+	if r.Location() != "/settings/security" {
+		t.Fatalf("linking: %v", r)
+	}
+	if msg, _ := r.Follow().Page.Flash["success"].(string); !strings.HasPrefix(msg, "Google linked") {
+		t.Fatalf("what it said: %q", msg)
+	}
+	listed := identitiesOf(t, c)
+	if len(listed) != 1 || listed[0].Email != p.who.Email {
+		t.Fatalf("the account's identities: %+v", listed)
+	}
+	// A new way into the account, which its owner hears of.
+	if m := app.outbox.Next(t); m.Subject != "A Google account was linked to your "+appName+" account" {
+		t.Errorf("the mail: %q", m.Subject)
+	}
+	if got := lines(c, ""); len(got) != 1 || got[0] != "Your Google account was linked, and logs you in." {
+		t.Errorf("the notifications: %q", got)
+	}
+	// And unlinked, which it hears of as well.
+	r = c.Delete("/settings/identities/"+strconv.FormatInt(listed[0].ID, 10), nil)
+	if r.Location() != "/settings/security" || r.Follow().Page.Flash["success"] != "Google unlinked." {
+		t.Fatalf("unlinking: %v", r)
+	}
+	if listed := identitiesOf(t, c); len(listed) != 0 {
+		t.Errorf("after unlinking: %+v", listed)
+	}
+	if m := app.outbox.Next(t); m.Subject != "A Google account was unlinked from your "+appName+" account" {
+		t.Errorf("the mail: %q", m.Subject)
+	}
+	if got := lines(c, ""); len(got) != 2 || got[0] != "Your Google account was unlinked." {
+		t.Errorf("the notifications: %q", got)
+	}
+}
+
+func TestLinkingAnAccountAsksForThePasswordAgain(t *testing.T) {
+	app, _ := newAppWithProvider(t)
+	app.verifiedUser("Ann", "ann@example.com", "correct horse")
+	c := app.oldLogin("ann@example.com")
+	// A change to the account's ways in, as adding a passkey is.
+	r := c.Get("/auth/google")
+	if r.Location() != "/confirm-password" {
+		t.Fatalf("the ask, with the password not confirmed: %v", r)
+	}
+	// Confirming comes back to the ask, which asks the provider then.
+	if r = c.Post("/confirm-password", map[string]any{"password": "correct horse"}); r.Location() != "/auth/google" {
+		t.Fatalf("confirming: %v", r)
+	}
+	if r := withProvider(t, c); r.Location() != "/settings/security" {
+		t.Fatalf("linking after it: %v", r)
+	}
+}
+
+func TestAnAccountLinkedToAProviderConfirmsItsOwnerByIt(t *testing.T) {
+	app, _ := newAppWithProvider(t)
+	c := app.client()
+	withProvider(t, c) // an account with no password and no passkey
+	// Its own settings ask for a password it hasn't, three hours on: the
+	// provider it's linked to is what confirms it's the owner.
+	old := app.oldLogin("ann@elsewhere.example")
+	r := old.Get("/settings/security")
+	if r.Location() != "/confirm-password" {
+		t.Fatalf("its settings: %v", r)
+	}
+	if ps := tugtest.Props(r.Follow(), ConfirmPassword).Providers; len(ps) != 1 || ps[0].Label != "Google" {
+		t.Fatalf("what the page offers to confirm with: %+v", ps)
+	}
+	if r := withProvider(t, old); r.Location() != "/settings/security" {
+		t.Fatalf("confirming with the provider: %v", r)
+	}
+	if listed := identitiesOf(t, old); len(listed) != 1 {
+		t.Errorf("the account's identities: %+v", listed)
+	}
+}
+
+func TestTheLastWayIntoAnAccountIsntUnlinked(t *testing.T) {
+	app, _ := newAppWithProvider(t)
+	c := app.client()
+	withProvider(t, c) // an account with no password and no passkey
+	listed := identitiesOf(t, c)
+	if len(listed) != 1 {
+		t.Fatalf("the account's identities: %+v", listed)
+	}
+	path := "/settings/identities/" + strconv.FormatInt(listed[0].ID, 10)
+	r := c.Delete(path, nil)
+	if r.Follow().Page.Flash["error"] != "Add a password or a passkey first: an account needs a way in." {
+		t.Fatalf("unlinking the last way in: %v", r)
+	}
+	if listed := identitiesOf(t, c); len(listed) != 1 {
+		t.Fatalf("after it: %+v", listed)
+	}
+	// With a passkey, the account has a way in without it.
+	addPasskey(t, c, passkeytest.New("https://app.example"), "Ann's phone")
+	if r := c.Delete(path, nil); r.Follow().Page.Flash["success"] != "Google unlinked." {
+		t.Fatalf("unlinking it then: %v", r)
+	}
+}
+
+func TestTheAsksAndTheCallbacksAreCountedByAddress(t *testing.T) {
+	app, _ := newAppWithProvider(t)
+	c := app.client()
+	for range 10 {
+		c.Get("/auth/google")
+	}
+	r := c.Get("/auth/google")
+	if r.Location() != "/login" {
+		t.Fatalf("the eleventh ask: %v", r)
+	}
+	if msg, _ := r.Follow().Page.Flash["error"].(string); !strings.HasPrefix(msg, "too many tries: wait ") {
+		t.Fatalf("what it said: %q", msg)
+	}
+}
+
+func TestAnAppWithNoProviderOffersNoneAndAnswersNone(t *testing.T) {
+	app := newTestApp(t)
+	c := app.client()
+	for _, path := range []string{"/auth/google", "/auth/google/callback?code=a-code&state=a-state"} {
+		if r := c.Get(path); r.Code != http.StatusNotFound {
+			t.Errorf("%s: %v", path, r)
+		}
+	}
+	if ps := tugtest.Props(c.Get("/login"), Login).Providers; len(ps) != 0 {
+		t.Errorf("the login page offers %+v", ps)
+	}
+}
+
+func TestAProviderNeedsBothItsClientIDAndItsSecret(t *testing.T) {
+	t.Setenv("GOOGLE_CLIENT_ID", "an-id")
+	if set, err := providersFromEnv(); err == nil {
+		t.Fatalf("with no secret: %+v, %v", set, err)
+	}
+	t.Setenv("GOOGLE_CLIENT_SECRET", "a-secret")
+	t.Setenv("GOOGLE_AUTH_URL", "https://accounts.elsewhere.example/authorize")
+	set, err := providersFromEnv()
+	if err != nil || len(set) != 1 {
+		t.Fatalf("with both: %+v, %v", set, err)
+	}
+	// An instance of its own, as GitHub Enterprise is, in place of the
+	// endpoint package auth has written.
+	if p := set[0]; p.Provider.Name != "google" || p.ClientID != "an-id" || p.Provider.AuthURL != "https://accounts.elsewhere.example/authorize" {
+		t.Errorf("the provider: %+v", p.Provider)
+	}
+}

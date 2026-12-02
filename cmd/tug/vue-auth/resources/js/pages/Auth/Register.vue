@@ -5,6 +5,7 @@ import { KeyRound, LoaderCircle, LockKeyhole } from '@lucide/vue'
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import InputError from '@/components/InputError.vue'
 import PasswordInput from '@/components/PasswordInput.vue'
+import SocialButtons from '@/components/SocialButtons.vue'
 import TextLink from '@/components/TextLink.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,6 +14,7 @@ import { useLang } from '@/lib/lang'
 import { vFocus } from '@/lib/focus'
 import { passkeysWork } from '@/lib/passkeys'
   import { text } from '@/tug/lang'
+import type { Pages, SharedProps } from '@/tug/pages'
 import { form, route, type Inputs } from '@/tug/routes'
 
 // The page says its own words in the request's language.
@@ -26,6 +28,8 @@ const { t } = useLang()
 defineOptions({
   layout: { title: text('Make an account'), description: text('Your name, your email, and a password of 8 characters or more, or a passkey.') },
 })
+
+const props = defineProps<Pages['Auth/Register'] & SharedProps>()
 
 // Known once the page is in the browser, so the server's HTML is the same.
 const works = ref(false)
@@ -123,5 +127,6 @@ const RegisterForm = createForm<Inputs['register.store']>()
   <Button v-if="works" type="button" variant="outline" class="mt-4 w-full" @click="withPasskey = !withPasskey">
     <LockKeyhole v-if="withPasskey" /><KeyRound v-else />{{ withPasskey ? t('Use a password instead') : t('Use a passkey instead') }}
   </Button>
+  <SocialButtons :providers="props.providers" />
   <p class="mt-6 text-center text-sm text-muted-foreground">{{ t('Have an account?') }} <TextLink :href="route('login')">{{ t('Log in') }}</TextLink></p>
 </template>

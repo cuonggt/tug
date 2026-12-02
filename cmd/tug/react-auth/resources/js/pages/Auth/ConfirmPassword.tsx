@@ -3,6 +3,7 @@ import { KeyRound, LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import InputError from '@/components/input-error'
 import PasswordInput from '@/components/password-input'
+import SocialButtons from '@/components/social-buttons'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useLang } from '@/lib/lang'
@@ -14,9 +15,10 @@ import { form, route, type Inputs } from '@/tug/routes'
 // ConfirmPassword asks for the password again before the settings that
 // could hand the account to someone else: passwordConfirmed in auth.go
 // sends users here when they last typed it over three hours ago. One of
-// their passkeys says it's them as well, and alone for an account with no
-// password.
-export default function ConfirmPassword({ password, passkeys }: PageProps<'Auth/ConfirmPassword'>) {
+// their passkeys says it's them as well, as does getting into an account
+// they've linked somewhere else again, and those alone for an account with
+// no password.
+export default function ConfirmPassword({ password, passkeys, providers }: PageProps<'Auth/ConfirmPassword'>) {
   const { t } = useLang()
 
   const { errors } = usePage().props
@@ -64,6 +66,7 @@ export default function ConfirmPassword({ password, passkeys }: PageProps<'Auth/
           <InputError message={errors.passkey ?? failure} />
         </div>
       )}
+      <SocialButtons providers={providers} />
     </>
   )
 }

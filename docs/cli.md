@@ -525,7 +525,7 @@ path or name has it, in any case. In an app made with `tug new -auth`:
 ```
 $ tug routes login
 METHOD  PATH                    NAME                    TAKES                    ADDED        HANDLER
-GET     /login                  login                                            main.go:391  a.guestsOnly(loginPage)
+GET     /login                  login                                            main.go:391  a.guestsOnly(a.loginPage)
 POST    /login                  login.store             LoginInput               main.go:392  a.guestsOnly(a.login)
 POST    /login/passkey          login.passkey           PasskeyInput             main.go:394  a.guestsOnly(a.passkeyLogin)
 POST    /login/passkey/options  login.passkey.options                            main.go:393  a.guestsOnly(a.passkeyLoginOptions)

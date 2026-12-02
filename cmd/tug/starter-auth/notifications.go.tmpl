@@ -24,10 +24,12 @@ import (
 // The table's SQL is in notifications_db.go.
 
 // noticeData is what a notification says of its change, kept as JSON: the
-// name of the passkey or token it's about, the emails, old and new, or the
-// browser of a new login, and its address.
+// name of the passkey or token it's about, the provider of an account
+// linked or unlinked, the emails, old and new, or the browser of a new
+// login, and its address.
 type noticeData struct {
 	Name     string `json:"name,omitempty"`
+	Provider string `json:"provider,omitempty"`
 	OldEmail string `json:"oldEmail,omitempty"`
 	NewEmail string `json:"newEmail,omitempty"`
 	Browser  string `json:"browser,omitempty"`
@@ -131,6 +133,34 @@ var notices = map[string]notice{
 			}
 		},
 	},
+	"identity-added": {
+		line: func(c *tug.Ctx, d noticeData) string {
+			return c.T("Your :provider account was linked, and logs you in.", "provider", d.Provider)
+		},
+		link: "security.edit", mailLink: "security.edit",
+		mail: func(w lang.Words, u *User, d noticeData, link string) message {
+			return message{
+				To: u, Subject: w.T("A :provider account was linked to your :app account", "provider", d.Provider, "app", appName),
+				Intro:  w.T("Your :provider account was linked to your account, and logs in with no password.", "provider", d.Provider),
+				Action: w.T("See your security settings"), URL: link,
+				Outro: w.T("If that wasn't you, unlink it there, and :secure: someone else has been in your account.", "secure", secureIt(w, u)),
+			}
+		},
+	},
+	"identity-removed": {
+		line: func(c *tug.Ctx, d noticeData) string {
+			return c.T("Your :provider account was unlinked.", "provider", d.Provider)
+		},
+		link: "security.edit", mailLink: "security.edit",
+		mail: func(w lang.Words, u *User, d noticeData, link string) message {
+			return message{
+				To: u, Subject: w.T("A :provider account was unlinked from your :app account", "provider", d.Provider, "app", appName),
+				Intro:  w.T("Your :provider account was unlinked, and doesn't log you in any more.", "provider", d.Provider),
+				Action: w.T("See your security settings"), URL: link,
+				Outro: w.T("If that wasn't you, someone else has been in your account: :secure.", "secure", secureIt(w, u)),
+			}
+		},
+	},
 	"new-login": {
 		line: func(c *tug.Ctx, d noticeData) string {
 			return c.T("A new login, from :browser.", "browser", d.Browser)
@@ -177,12 +207,13 @@ var notices = map[string]notice{
 
 // secureIt is what a mail tells the owner of u's account to do, beside
 // undoing a change that wasn't theirs: change the password, or for an
-// account with none, remove the passkeys they don't know, its ways in.
+// account with none, take away the ways in it has instead that they don't
+// know, its passkeys and the accounts it's linked to.
 func secureIt(w lang.Words, u *User) string {
 	if u.Password {
 		return w.T("change your password")
 	}
-	return w.T("remove the passkeys you don't know")
+	return w.T("remove the passkeys and linked accounts you don't know")
 }
 
 // someKind is what a notification of a kind this version of the app

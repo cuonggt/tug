@@ -46,13 +46,13 @@ func notInAuth(data starterData) []string {
 // the users and what's theirs, their SQL and their migrations. The rest is
 // what tug's packages keep, which either app has.
 func accountsOnly(rel string) bool {
-	for _, table := range []string{"users", "passkeys", "tokens", "notifications", "logins"} {
+	for _, table := range []string{"users", "passkeys", "identities", "tokens", "notifications", "logins"} {
 		if rel == table+"_db.go" {
 			return true
 		}
 	}
 	if name, ok := strings.CutPrefix(rel, "migrations/"); ok {
-		for _, table := range []string{"users", "passkeys", "access_tokens", "notifications", "logins", "browsers"} {
+		for _, table := range []string{"users", "passkeys", "identities", "access_tokens", "notifications", "logins", "browsers"} {
 			if strings.HasSuffix(name, "_create_"+table+".sql") {
 				return true
 			}

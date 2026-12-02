@@ -1,5 +1,6 @@
 import { Form, Head, router } from '@inertiajs/react'
 import Heading from '@/components/heading'
+import IdentitySettings from '@/components/identity-settings'
 import InputError from '@/components/input-error'
 import LoginSettings from '@/components/login-settings'
 import PasskeySettings from '@/components/passkey-settings'
@@ -14,12 +15,12 @@ import { form, route, type Inputs } from '@/tug/routes'
 // Security changes the user's password, which logs them out everywhere
 // else, or sets one, for an account made with a passkey, or removes it,
 // for one with a passkey to log in with; turns two-factor logins on and
-// off, keeps their passkeys, and lists the browsers they're logged in
-// from.
+// off, keeps their passkeys and the accounts they log in with somewhere
+// else, and lists the browsers they're logged in from.
 export default function Security(props: PageProps<'Settings/Security'>) {
   const { t } = useLang()
 
-  const { user, passkeys } = props
+  const { user, passkeys, identities } = props
   return (
     <>
       <Head title={t('Security')} />
@@ -64,9 +65,9 @@ export default function Security(props: PageProps<'Settings/Security'>) {
             </>
           )}
         </Form>
-        {user.password && passkeys.length > 0 && (
+        {user.password && (passkeys.length > 0 || identities.length > 0) && (
           <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">{t('Your passkeys log you in without it.')}</p>
+            <p className="text-sm text-muted-foreground">{t("Your passkeys, and the accounts you've linked, log you in without it.")}</p>
             <Button variant="outline" onClick={() => router.delete(route('user-password.destroy'), { preserveScroll: true })}>
               {t('Remove the password')}
             </Button>
@@ -74,6 +75,7 @@ export default function Security(props: PageProps<'Settings/Security'>) {
         )}
       </section>
       <PasskeySettings {...props} />
+      <IdentitySettings {...props} />
       <TwoFactorSettings {...props} />
       <LoginSettings {...props} />
     </>

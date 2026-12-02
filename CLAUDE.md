@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 tug is a Go web framework for apps whose frontend is Inertia.js v3: Go
 handlers render React, Vue or Svelte pages with props, with no API in
 between. It is built in milestones, and `docs/roadmap.md` has the plan,
-the decisions behind it and where it stands: M1 to M77 are done, which is
+the decisions behind it and where it stands: M1 to M79 are done, which is
 the HTTP core, Inertia pages with Vite, forms and validation, the rest of
 the v3 protocol, the CLI, v0.1.0 (the auth starter and the guide), the
 auth starter made whole (v0.2.0): email verification, remember me,
@@ -274,7 +274,17 @@ benchmarks, again (no release): `bench/results.json` measured on v1.9.2
 where it was v0.39.0's, with what tug costs a request unchanged, 73 ns
 over ServeMux, a lighter footprint, and a fifth fewer requests a second
 over HTTP on the same machine, whose OS had moved on, which the tables'
-setup lines and Benchmarks' Reading it now say a number is read by.
+setup lines and Benchmarks' Reading it now say a number is read by, and
+social login (v1.10.0): `auth.Social`, OAuth 2.0's code flow with PKCE,
+whose `Start` keeps a state and a verifier in the session and whose
+`Finish` gives back the `Identity` the provider says logged in, `Google`
+and `GitHub` written, an `id_token`'s claims read where it sends one and
+never verified, and in the auth starter, a button on the login, register
+and confirm pages, an `identities` table of the accounts a user logs in
+with somewhere else, found by the provider's own subject, an account made
+verified with no password for a verified email that has none, an email
+that has one refused, and the linking and unlinking a security page
+needs, each told of.
 `README.md` is the front door, and `docs/` the guide, a page per part of
 tug. Change them with the behaviour. The website is the guide made into
 pages by `site/`, which GitHub Pages serves, in English and in Spanish,
@@ -1100,7 +1110,9 @@ tests again with a migration of its own (`growsAMigration`), and reads
   the auth starter in every frontend (`setup.ts` makes the apps with tug
   new and runs them, their mail in `app.log`, which CI keeps with a
   failed test's trace, as an artifact, `e2e-starters`; `apps.ts` has the ports and
-  `dotEnv`; the apps render on the server, so a spec that clicks as a page
+  `dotEnv`; `provider.ts` is the site the apps log people in with, which
+  the suite runs beside them, as Google, its `/authorize` a page that
+  says who logged in and its `/token` an `id_token` of their claims; the apps render on the server, so a spec that clicks as a page
   opens goes there by `helpers.ts`' `opened`, which waits for its live
   connection, `/broadcasts`, the sign the client has hydrated it, as a
   click on the server's markup before then is lost;
@@ -1146,6 +1158,25 @@ tests again with a migration of its own (`growsAMigration`), and reads
   `resources/js/lib/passkeys.ts`), `passwordless_test.go.tmpl` and
   `e2e/tests/passwordless.spec.ts` testing those of an account with no
   password, whose `User.Password` is false, its `PasswordHash` `''`,
+  `social.go.tmpl` (logging in with an account somewhere else, on
+  `auth.Social`: `providersFromEnv`, the `written` providers the
+  environment sets up, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` or
+  `GITHUB_`'s, with `_AUTH_URL`, `_TOKEN_URL` and `_USER_URL` for an
+  instance of a provider's own, half a pair an error, and `newApp` giving
+  each its `RedirectURL`, `social.callback`'s `AbsoluteURL`; `offered`,
+  as the login, register and confirm pages show them, `linkedTo`, the
+  ones an account is linked to, which confirm it's its owner, and
+  `label`, `github` as GitHub; `socialAsk`, which `Start`s the ceremony
+  and redirects, behind `passwordConfirmed` for a user with another way
+  in, and `socialCallback`, which `Finish`es it and then `logInWith`,
+  `linkIdentity`, `registerWithIdentity`, by each layer's
+  `users.addWithIdentity`, or refuses, with `otherWaysIn` deciding what
+  confirms it's the owner and what can be unlinked; `removeIdentity`;
+  and the `identities` table, found by the provider's subject, with
+  `Identity` as the security page lists it, and `a.socialTries`, the asks
+  and the callbacks, ten a minute by address; `social_test.go.tmpl` and
+  `e2e/tests/social.spec.ts`, against a provider of their own, the
+  suite's in `e2e/provider.ts`, test it),
   `settings.go.tmpl` (`newPassword`, a new password's hash, a first's or
   `''`, which `updatePassword` and `removePassword` share, ending the other
   logins), and `photos.go.tmpl` (a user's photo, on the disk
@@ -1162,8 +1193,9 @@ tests again with a migration of its own (`growsAMigration`), and reads
   keys dies with them), its mail in `mail.go.tmpl`,
   and its users in the database its layer has, SQLite
   (modernc.org/sqlite), Postgres (pgx) or MySQL (go-sql-driver), all pure
-  Go. `users.go.tmpl`, `passkeys.go.tmpl` and `database/`'s
-  `jobs.go.tmpl` have the types and the Go that's the same on each, and
+  Go. `users.go.tmpl`, `passkeys.go.tmpl`, `social.go.tmpl` and
+  `database/`'s `jobs.go.tmpl` have the types and the Go that's the same
+  on each, and
   every layer the same
   files of SQL: `db.go.tmpl` (`dbFromEnv`, from `DB_PATH` or `DB_URL`,
   `openDB`, which opens and connects, SQLite's trying again while `busy`,
@@ -1176,7 +1208,8 @@ tests again with a migration of its own (`growsAMigration`), and reads
   time, `statements`, with `running` for the one under way, which
   `stopped` names), the layer's `migrations/`, a file for each table,
   with all its columns, named for the commit that made the table,
-  `users_db.go.tmpl`, `passkeys_db.go.tmpl`, `jobs_db.go.tmpl`,
+  `users_db.go.tmpl`, `passkeys_db.go.tmpl`, `identities_db.go.tmpl`,
+  `jobs_db.go.tmpl`,
   `db_test.go.tmpl` (`testDB`, on a server a database per test, made on
   `DB_URL`'s or compose's and dropped, `newDB`, an empty one to open as
   often as a test likes, `jobsDown`, `failedDaysAgo`, and `execSQL`, for
@@ -1507,7 +1540,24 @@ tests again with a migration of its own (`growsAMigration`), and reads
   (ES256, Ed25519, RSA) and their signatures; `cbor.go`, a strict reader
   of the CBOR WebAuthn writes, fuzzed.
   `passkeytest`: an authenticator in software, for tests, with its own
-  CBOR writer. `pwned.go`: `PwnedPasswords`, whose `Seen` is how many
+  CBOR writer. `social.go`: `Social`, OAuth 2.0's authorization code flow
+  with PKCE, `Start` (the state, the verifier and the provider's name in
+  the session, `tug.auth.social`, answered once within `Lifetime`, which
+  `Login` drops) and `Finish` (`takeState`, which takes it and forgets it
+  before it reads the provider's query, and checks it before the `error`
+  there, so a forged refusal with someone else's state is `errWrongState`,
+  then `exchange`, the code for a token, and the `Provider`'s `Read`);
+  `Provider`, its endpoints, scopes, `UserURL` and `Read`, with `Google`
+  (OpenID Connect: `claimsOf` reads the `id_token`'s claims and never its
+  signature, which OIDC allows for a token had straight from the token
+  endpoint) and `GitHub` (`githubIdentity`, its API, and the addresses
+  endpoint, an account's own being empty for one the person hides)
+  written; `Identity`, the provider's `Subject`, which outlives a change
+  of email, the email and whether it's `Verified` (`saidTrue`, a boolean
+  or a string), the name, the picture and the token; `ErrDenied`, the
+  person saying no; and `Get`, which fetches a provider's endpoint with
+  the token, so an app's own `Read` has the limits and the errors too.
+  `pwned.go`: `PwnedPasswords`, whose `Seen` is how many
   times Pwned Passwords has a password among its breaches, by the range
   API, told the first five characters of its SHA-1 alone, with
   `Add-Padding`, the rest compared in the app, padding none, and an error

@@ -4,7 +4,8 @@ import { mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import { appDir, dotEnv, frontends } from './apps'
+import { appDir, dotEnv, frontends, providerPort } from './apps'
+import { startProvider } from './provider'
 
 const exec = promisify(execFile)
 const repo = path.resolve(import.meta.dirname, '../../..')
@@ -12,7 +13,9 @@ const repo = path.resolve(import.meta.dirname, '../../..')
 // setup makes an app with accounts in each frontend, as a person would with
 // tug new, and runs it as it runs deployed: its frontend built, its pages
 // rendered on the server by Node, and its mail written to its log, where
-// the tests find the links in it. It returns what stops them.
+// the tests find the links in it. Beside them it runs the site they log
+// people in with, provider.ts, which stands in for Google. It returns what
+// stops them all.
 //
 // The apps are made in a new directory each run. TUG_E2E_DIR names one to
 // keep them in instead, and an app already made there is run as it is:
@@ -22,9 +25,11 @@ export default async function setup() {
   const tug = path.join(process.env.TUG_E2E_DIR, 'tug')
   await sh(repo, 'go', 'build', '-o', tug, './cmd/tug')
   await Promise.all(frontends.map((f) => make(tug, appDir(f.name), f.flags)))
+  const provider = await startProvider()
   const apps = await Promise.all(frontends.map((f) => serve(appDir(f.name), f.port)))
   return async () => {
     await Promise.all(apps.map((app) => stop(app)))
+    await provider.stop()
   }
 }
 
@@ -52,6 +57,13 @@ async function serve(dir: string, port: number): Promise<ChildProcess> {
     ...dotEnv(await readFile(path.join(dir, '.env'), 'utf8')),
     ADDR: `127.0.0.1:${port}`,
     APP_URL: `http://localhost:${port}`,
+    // The site people log in with, which the suite runs: the app knows it
+    // as google, at the endpoints GOOGLE_AUTH_URL and GOOGLE_TOKEN_URL
+    // name, in place of Google's own.
+    GOOGLE_CLIENT_ID: 'an-id',
+    GOOGLE_CLIENT_SECRET: 'a-secret',
+    GOOGLE_AUTH_URL: `http://127.0.0.1:${providerPort}/authorize`,
+    GOOGLE_TOKEN_URL: `http://127.0.0.1:${providerPort}/token`,
   }
   const app = spawn(path.join(dir, 'app'), { cwd: dir, env, stdio: ['ignore', log.fd, log.fd] })
   await log.close()

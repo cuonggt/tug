@@ -85,7 +85,7 @@ to 3.11.0, November 2026), written against
 | M76 | Pages, in four languages   | done   |
 | M77 | The benchmarks, again      | done   |
 | M78 | A request's cost, watched  | done   |
-| M79 | Social login               | later  |
+| M79 | Social login               | done   |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -8116,7 +8116,7 @@ Choices made on the way:
   counts.
 - **No release:** nothing of tug's own code changes.
 
-## M79 · Social login — later
+## M79 · Social login — done
 
 The auth starter has every way into an account but the one almost every
 app with accounts offers. A password, since M7; a passkey, since M13,
@@ -8125,7 +8125,7 @@ all, since M46, registered from a link mailed to its email; a code from
 the phone after either, and a recovery code when the phone has gone; a
 reset link; an API token, for `/api`; and since M44 a row of each login,
 which the security page lists as the browsers the account is logged in
-from. There is no "Continue with Google". tug has what the flow needs
+from. There was no "Continue with Google". tug had what the flow needs
 underneath and nothing of the flow itself: a session that keeps a
 ceremony's challenge for `auth.Passkeys`, answered once and dropped by
 `Login`; M46's landing place, an account verified with no password, an
@@ -8144,69 +8144,103 @@ unlinking a security page needs.
   back an `Identity` — the provider's own subject, which outlives a
   change of email, the email, whether the provider says it is verified,
   the name, and a picture. A `Provider` is its two endpoints, its scopes
-  and how it reads an identity; `Google` and `GitHub` are written, and an
-  app's own provider is a `Provider` of its own.
+  and how it reads an identity, by a `Read` the provider's own `Get`
+  fetches for; `Google` needs none, OpenID Connect putting the identity
+  in the `id_token`, and `GitHub` has one, since it keeps the addresses
+  apart from the account and an account's own is empty for one the
+  person hides. An app's own provider is a `Provider` of its own.
 - **The ceremony, once:** the state and the verifier go in the session
-  under a key of auth's own, answered once within `Social.Lifetime` and
-  dropped by `Login`, so a code sent twice, a state that isn't the
-  session's, and a callback with no ceremony behind it each fail before
-  an account is looked for.
-- **Logging in:** the login and register pages carry a button for each
-  provider the app has set up, and the callback logs in the account the
-  identity belongs to through `a.logIn`, with its row, its browser and
-  its notification, as every other way in does, and asks for the second
-  factor after it when the account has one, as a reset link does.
+  under `tug.auth.social`, answered once within `Social.Lifetime`, ten
+  minutes, and dropped by `Login`. `Finish` takes the state out and
+  forgets it before it reads anything the provider sent, and checks it
+  before the `error` parameter, so a code sent twice, a state that isn't
+  the session's, a callback with no ceremony behind it, and a forged
+  refusal carrying someone else's state each fail before an account is
+  looked for.
+- **One route for both:** `GET /auth/{provider}` and its `/callback`, a
+  provider taking one address to send the browser back to.
+  What the callback does is what the browser is: a guest logs in, a user
+  links. The button is a plain link, not a visit of Inertia's, since the
+  browser leaves the app for the provider's page.
+- **Logging in:** the callback logs in the account the identity belongs
+  to through `a.logIn`, with its row, its browser and its notification,
+  as every other way in does, and asks for the code from the phone after
+  it when the account has one, as a reset link does. An account whose
+  identity is another account's is turned away.
 - **An account made:** an identity the provider says is verified, whose
   email has no account, makes one, verified, with no password, by
   `addWithIdentity` in each layer, as `addWithPasskey` does, in the
-  asking browser's language, and logs in; the identity is its first.
+  asking browser's language, and logs in; the identity is its first. A
+  provider that gave no name is read as the email's local part, and a
+  name longer than the app's own forms allow is cut to it.
 - **An email that has an account:** the callback doesn't log in and
   doesn't link. It says to log in and link the provider on the security
   page, so no account is handed over on a provider's word about an email
   its owner never proved to this app.
 - **Linking, on the security page:** beside the passkeys and the
-  browsers, each provider the account has linked, with when it was added
-  and last used; one added by the same flow, behind
+  browsers, each provider the account has linked, with the address it has
+  and when it was last used; one added by the same flow, behind
   `passwordConfirmed`, as the page's other changes are; and one
   removed, but the last way into an account with no password and no
-  passkey, which is M46's rule again.
+  passkey, which is M46's rule again. An account linked to one can
+  remove its password, as one with a passkey can.
+- **An account with neither password nor passkey:** a provider is the
+  only thing that can confirm it's its owner, so getting into one it's
+  linked to again is that confirmation, as a passkey login is, and the
+  page that asks offers the providers it's linked to. The ask lets such
+  an account through unconfirmed, and the callback confirms before it
+  links anything new, so whoever finds the browser can't give themselves
+  a way in. Deleting the account takes nothing typed either, where it
+  took a password or a passkey.
 - **Told of:** `identity-added` and `identity-removed`, in the bell and
   by mail, kept in `a.notify`'s transaction, as `passkey-added` is,
-  since either changes who can get into the account.
+  since either changes who can get into the account. A mail to an
+  account with no password now says to remove the passkeys and linked
+  accounts it doesn't know, where it said the passkeys alone.
 - **The providers an app has:** `env.Providers`, from
-  `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, `GITHUB_*`, and the
-  redirect `a.routes.AbsoluteURL` builds, with none set up being none,
-  as `Breaches` is nil without `CHECK_BREACHED_PASSWORDS`: an app with
-  no provider shows no button, and a callback for a provider it hasn't
-  is a 404. A plain app has none of it, as it has no accounts.
-- **Throttled:** the asks and the callbacks counted by `c.IP()`, in the
-  database, as `logins` is, so neither is somewhere to hammer.
-- **The guide:** Accounts gains Social login, what a provider needs and
-  what the starter does with an identity; package auth's page gains
-  `Social`, `Provider` and `Identity`; and the README's line of what the
-  starter has.
+  `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, `GITHUB_`'s, and the
+  redirect `AbsoluteURL` builds from the callback's route, with none set
+  up being none, as `Breaches` is nil without `CHECK_BREACHED_PASSWORDS`:
+  an app with no provider shows no button, and every one of its routes is
+  a 404. Half a pair stops the app as it starts, rather than leave a
+  button that can't work. A plain app has none of it, as it has no
+  accounts.
+- **Throttled:** the asks and the callbacks counted together by
+  `c.IP()`, ten a minute, in the database, as `logins` is, so neither is
+  somewhere to hammer.
+- **The guide:** Accounts gained Logging in with Google or GitHub, what
+  a provider needs and what the starter does with an identity, and its
+  Settings, Notifications, Throttles and database say the rest; package
+  auth's page has `Social`, `Provider` and `Identity`; and the README's
+  line of what the starter has.
 - **Tests:** in package auth, against a provider in the test's own
-  server: the URL `Start` builds, its state and challenge; `Finish` on a
-  code, and on one sent twice, a state that isn't the session's, a
-  ceremony expired, a provider that answers an error, and an identity
-  with no subject; and each written provider's reading of its own
-  answer. In the starter's `social_test.go`: an account made verified
-  with no password, logged in, told of nothing; an identity logging that
-  account in after, with the row, the browser and the notification; an
-  email that has an account refused, with its flash; an identity the
-  provider doesn't call verified refused; the second factor asked; the
-  linking and unlinking, behind a password confirmed, each told of; the
-  last way in kept; and the throttle. In the browser suite,
-  `social.spec.ts`, in each frontend, against a provider the suite
-  runs itself: registering, logging out and in, linking and unlinking;
-  and `accessibility.spec.ts` gains the pages it changed.
+  server: the URL `Start` builds, its state and challenge, which isn't
+  the verifier; `Finish` on a code, and on one sent twice, a state that
+  isn't the session's, a ceremony expired, a provider that answers an
+  error, and an identity with no subject; and each written provider's
+  reading of its own answer, `email_verified` as a boolean and as a
+  string. In the starter's `social_test.go`: an account made verified
+  with no password, logged in, told of nothing; the identity logging it
+  in from another browser, with the row, the browser and the
+  notification; an email that has an account refused, with its flash; an
+  identity the provider doesn't call verified refused; the code from the
+  phone asked for after it; the linking and unlinking, each told of; the
+  ask behind a password confirmed, and confirming coming back to it; an
+  account with neither password nor passkey confirming by its provider;
+  the last way in kept; the throttle; an app with no provider answering
+  none; and half a pair of variables. In the browser suite,
+  `social.spec.ts`, in each frontend, against a provider the suite runs
+  itself, `provider.ts`, whose page says who logged in: registering,
+  logging out and in, linking, logging in with it from another browser,
+  unlinking, and the two refusals; and `accessibility.spec.ts` checks the
+  security page with an account linked.
 - **A migration of its own:** `create_identities` in each layer, as the
   passkeys' table is — the user, the provider, the subject under a
-  unique index of the two, the email, and when it was made and last
-  used — never touching a released file, with its three lines added to
+  unique index of the two, the email, and when it was made and last used
+  — never touching a released file, with its three lines added to
   `migrations.sha256`, so `tug upgrade` lists it for an app as it is.
 
-Choices, to settle before any code:
+Choices made on the way:
 
 - **In package auth, not a package of its own:** auth is the parts of
   accounts where a slip is a security hole, which this is, and it
@@ -8219,7 +8253,8 @@ Choices, to settle before any code:
   allows for exactly that case, so nothing has to parse JWS or fetch a
   provider's keys; a provider with no `id_token`, as GitHub, is read
   from its userinfo endpoint instead. The claims of a token that arrived
-  any other way are never read.
+  any other way are never read: `claimsOf` is the one thing that reads
+  one.
 - **No `golang.org/x/oauth2`:** the flow is a redirect, a POST and a
   GET. The library doesn't do the OIDC half, so it would save less code
   than configuring it costs, and tug stays on the standard library.
@@ -8229,11 +8264,17 @@ Choices, to settle before any code:
   app. If it turns out to be worth it, the link is where it goes.
 - **The subject, not the email, is the identity:** a provider's email
   changes and can be reassigned; its subject doesn't. The email is kept
-  beside it for the page to show, and is never what the row is found by.
-- **The photo, fetched once or left alone:** a provider's picture put on
-  the app's disk as the account is made, by a job, so the page shows the
-  app's own signed link and no provider's origin goes in `img-src`; or
-  no photo, and the profile page as it is. The first if the job is small.
+  beside it for the page to show, written again at each login, and is
+  never what the row is found by.
+- **A provider's endpoints from the environment too:** `GOOGLE_AUTH_URL`,
+  `GOOGLE_TOKEN_URL` and `GITHUB_USER_URL` put an instance of a
+  provider's own in place of the written one, as GitHub Enterprise is,
+  which is also what lets the browser suite run a provider of its own
+  and drive the whole flow in a browser.
+- **The photo, left alone:** a provider's picture isn't fetched. A job
+  that put it on the app's disk would fetch a URL out of a provider's
+  answer, and the profile page already takes a photo its owner chose;
+  `Identity.Picture` is there for an app that wants one.
 - **Released as v1.10.0:** `Social`, `Provider` and `Identity` are
   added, nothing changes, so gorelease's job reports a minor.
 

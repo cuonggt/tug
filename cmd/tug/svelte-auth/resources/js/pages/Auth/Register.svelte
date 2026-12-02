@@ -14,6 +14,7 @@
   import Head from '@/Head.svelte'
   import InputError from '@/components/InputError.svelte'
   import PasswordInput from '@/components/PasswordInput.svelte'
+  import SocialButtons from '@/components/SocialButtons.svelte'
   import TextLink from '@/components/TextLink.svelte'
   import { Button } from '@/components/ui/button'
   import { Input } from '@/components/ui/input'
@@ -21,6 +22,7 @@
   import { useLang } from '@/lib/lang'
   import { passkeysWork } from '@/lib/passkeys'
   import { text } from '@/tug/lang'
+  import type { PageProps } from '@/tug/pages'
   import { form, route } from '@/tug/routes'
 
   // The page says its own words in the request's language.
@@ -35,6 +37,7 @@
   // type leaves out the methods bind:this gives, validator among them,
   // which the page calls.
   let registration: Form
+  let { providers }: PageProps<'Auth/Register'> = $props()
 
   // Known once the page is in the browser, so the server's HTML is the same.
   let works = $state(false)
@@ -141,6 +144,7 @@
     {/if}
   </Button>
 {/if}
+<SocialButtons {providers} />
 <p class="mt-6 text-center text-sm text-muted-foreground">
   {t('Have an account?')} <TextLink href={route('login')}>{t('Log in')}</TextLink>
 </p>

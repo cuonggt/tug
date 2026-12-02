@@ -73,6 +73,40 @@ export async function registeredWithPasskey(page: Page, info: TestInfo): Promise
   return user
 }
 
+// withProvider says yes on the page of the site people log in with, the
+// one the suite runs itself, which the app calls Google: the person it
+// says logged in is user, whose email the provider says it has verified
+// unless verified is false. provider.ts is the server.
+export async function withProvider(page: Page, user: User, verified = true) {
+  await expect(page.getByRole('heading', { name: 'Sign in to continue' })).toBeVisible()
+  await page.getByLabel('Email').fill(user.email)
+  await page.getByLabel('Name').fill(user.name)
+  if (!verified) {
+    await page.getByLabel('Verified').uncheck()
+  }
+  await page.getByRole('button', { name: 'Continue' }).click()
+}
+
+// registeredWithProvider is a new user whose account was made by logging
+// in with the provider, with no password, on their dashboard.
+export async function registeredWithProvider(page: Page): Promise<User> {
+  const user = newUser()
+  await page.goto('/register')
+  await page.getByRole('link', { name: 'Continue with Google' }).click()
+  await withProvider(page, user)
+  await expect(dashboard(page, user)).toBeVisible()
+  return user
+}
+
+// linkedProvider links the account the page is logged in as to one at the
+// provider, from the security page, and leaves it there.
+export async function linkedProvider(page: Page, user: User) {
+  await opened(page, '/settings/security')
+  await page.getByRole('link', { name: 'Link Google' }).click()
+  await withProvider(page, user)
+  await expect(page.getByText('Google linked')).toBeVisible()
+}
+
 // dashboard is the heading that greets the user on their dashboard.
 export function dashboard(page: Page, user: User) {
   return page.getByRole('heading', { name: `Hello, ${user.name}` })

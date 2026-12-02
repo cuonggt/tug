@@ -10,6 +10,7 @@
   import Head from '@/Head.svelte'
   import InputError from '@/components/InputError.svelte'
   import PasswordInput from '@/components/PasswordInput.svelte'
+  import SocialButtons from '@/components/SocialButtons.svelte'
   import TextLink from '@/components/TextLink.svelte'
   import { Button } from '@/components/ui/button'
   import { Checkbox } from '@/components/ui/checkbox'
@@ -18,6 +19,7 @@
   import { useLang } from '@/lib/lang'
   import { autofillWorks, dismissed, getPasskey, type Json, optionsFrom, passkeysWork } from '@/lib/passkeys'
   import { text } from '@/tug/lang'
+  import type { PageProps } from '@/tug/pages'
   import { form, route, type Inputs } from '@/tug/routes'
 
   // The page says its own words in the request's language.
@@ -26,6 +28,7 @@
   // Login logs in with an email and password, or with a passkey, which the
   // browser offers in the email field's autofill too. passkeyLogin in
   // passkeys.go takes the passkey's.
+  let { providers }: PageProps<'Auth/Login'> = $props()
   let remember = $state(false)
   let works = $state(false)
   let failure = $state<string>()
@@ -111,6 +114,7 @@
     <InputError message={page.props.errors.passkey ?? failure} />
   </div>
 {/if}
+<SocialButtons {providers} />
 <p class="mt-6 text-center text-sm text-muted-foreground">
   {t('No account yet?')} <TextLink href={route('register')}>{t('Register')}</TextLink>
 </p>

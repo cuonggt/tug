@@ -1,0 +1,78 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"github.com/cuonggt/tug/auth"
+)
+
+// The identities table's queries, in MySQL.
+
+// of returns a user's identities, the accounts they log in with
+// somewhere else, as their security page lists them.
+func (is *identities) of(ctx context.Context, userID int64) ([]Identity, error) {
+	rows, err := is.db.QueryContext(ctx, `
+		SELECT id, provider, email, created_at, last_used_at
+		FROM identities WHERE user_id = ? ORDER BY id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	listed := []Identity{}
+	for rows.Next() {
+		var l Identity
+		var lastUsed sql.NullTime
+		if err := rows.Scan(&l.ID, &l.Provider, &l.Email, &l.CreatedAt, &lastUsed); err != nil {
+			return nil, err
+		}
+		if lastUsed.Valid {
+			l.LastUsedAt = &lastUsed.Time
+		}
+		listed = append(listed, l)
+	}
+	return listed, rows.Err()
+}
+
+// byProvider returns the identity with this provider and subject, and
+// whose it is, or errNoIdentity.
+func (is *identities) byProvider(ctx context.Context, provider, subject string) (int64, int64, error) {
+	var owner, id int64
+	err := is.db.QueryRowContext(ctx, "SELECT user_id, id FROM identities WHERE provider = ? AND subject = ?",
+		provider, subject).Scan(&owner, &id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, 0, errNoIdentity
+	}
+	return owner, id, err
+}
+
+// add keeps a user's new identity, or returns errIdentityTaken when the
+// provider's subject is kept already, for anyone.
+func (is *identities) add(ctx context.Context, userID int64, id auth.Identity) error {
+	_, err := is.db.ExecContext(ctx, `
+		INSERT INTO identities (user_id, provider, subject, email) VALUES (?, ?, ?, ?)`,
+		userID, id.Provider, id.Subject, id.Email)
+	if taken(err) {
+		return errIdentityTaken
+	}
+	return err
+}
+
+// used keeps when an identity last logged its user in, and the email the
+// provider has for them now.
+func (is *identities) used(ctx context.Context, id int64, email string) error {
+	_, err := is.db.ExecContext(ctx, "UPDATE identities SET email = ?, last_used_at = CURRENT_TIMESTAMP(6) WHERE id = ?", email, id)
+	return err
+}
+
+// remove removes one of a user's identities, and says whether there was
+// one.
+func (is *identities) remove(ctx context.Context, userID, id int64) (bool, error) {
+	res, err := is.db.ExecContext(ctx, "DELETE FROM identities WHERE id = ? AND user_id = ?", id, userID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}

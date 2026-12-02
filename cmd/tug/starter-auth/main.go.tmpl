@@ -155,8 +155,16 @@ func main() {
 	default:
 		log.Fatalf("CHECK_BREACHED_PASSWORDS is true or false, not %q", check)
 	}
+	// With GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or GITHUB_'s, people
+	// log in with that account too, and link it to the one they have here:
+	// social.go. With neither, there's no button and no route.
+	providers, err := providersFromEnv()
+	if err != nil {
+		log.Fatal(err)
+	}
 	app, err := newApp(cfg, env{
-		Build: build, Keys: keys, DB: db, Disk: disk, Mailer: mailer, Words: words, Queue: q, Hub: hub, Breaches: breaches,
+		Build: build, Keys: keys, DB: db, Disk: disk, Mailer: mailer, Words: words, Queue: q, Hub: hub,
+		Breaches: breaches, Providers: providers,
 [[- if .SSR ]]
 		SSR: bundle,
 [[- end ]]
@@ -203,6 +211,13 @@ type env struct {
 	// breaches: Pwned Passwords, with CHECK_BREACHED_PASSWORDS=true, or a
 	// test's own. Nil asks nothing.
 	Breaches *auth.PwnedPasswords
+
+	// Providers are the sites people log in with, which the environment
+	// sets up, and a test points at a server of its own: each with its
+	// endpoints and the app's client there. newApp gives each the app's
+	// own callback to send the browser back to. None is none: no page
+	// offers one, and the routes are a 404.
+	Providers []*auth.Social
 [[- if .SSR ]]
 
 	// SSR is the SSR build: the pages, for Node to render on the server.
@@ -264,6 +279,11 @@ type app struct {
 	browsers *browsers
 	secure   bool
 
+	// The accounts the users log in with somewhere else, and the providers
+	// those are at, which the environment sets up: social.go.
+	identities *identities
+	providers  []*auth.Social
+
 	// The users' API tokens: accessTokens makes a token and its hash, which
 	// apiTokens keeps, and each token has apiRequests a minute: tokens.go.
 	accessTokens *auth.AccessTokens
@@ -276,8 +296,9 @@ type app struct {
 	// and a day's, and the owner told of a day's once; and mail, by what
 	// it's for and to whom, so that no one's inbox can be flooded, and the
 	// asks for a reset link, and for a link to register with a passkey,
-	// which are jobs, by address. They're counted in the database, where
-	// every instance of the app counts: throttles_db.go.
+	// which are jobs, by address; and the asks and the callbacks of a
+	// login with another site, by address. They're counted in the
+	// database, where every instance of the app counts: throttles_db.go.
 	logins           *auth.Throttle
 	passwords        *auth.Throttle
 	codes            *auth.Throttle
@@ -286,6 +307,7 @@ type app struct {
 	mails            *auth.Throttle
 	resetAsks        *auth.Throttle
 	registrationAsks *auth.Throttle
+	socialTries      *auth.Throttle
 
 	// breaches is asked whether a new password is among those leaked in
 	// breaches, or nil, as the environment says: auth.go.
@@ -383,6 +405,8 @@ func newApp(cfg tug.Config, e env) (*tug.App, error) {
 		jobs:          &jobs{db: e.DB},
 		users:         &users{db: e.DB},
 		passkeys:      &passkeys{db: e.DB},
+		identities:    &identities{db: e.DB},
+		providers:     e.Providers,
 		disk:          e.Disk,
 		mailer:        e.Mailer,
 		site:          passkeySite(cfg.URL),
@@ -410,6 +434,7 @@ func newApp(cfg tug.Config, e env) (*tug.App, error) {
 		resetAsks:     &auth.Throttle{Name: "reset-asks", Max: 5, Window: time.Minute, Store: counts},
 
 		registrationAsks: &auth.Throttle{Name: "registration-asks", Max: 5, Window: time.Minute, Store: counts},
+		socialTries:      &auth.Throttle{Name: "social", Max: 10, Window: time.Minute, Store: counts},
 	}
 	// The mail goes by jobs, which make each mail as it goes: in verify.go,
 	// auth.go, passkeys.go and notifications.go. So do the files that nothing names any
@@ -595,13 +620,13 @@ func newApp(cfg tug.Config, e env) (*tug.App, error) {
 
 	// Registering, logging in and out, and a forgotten password: auth.go,
 	// with registering with a passkey in passkeys.go.
-	app.Get("/register", a.guestsOnly(registerPage)).Name("register")
+	app.Get("/register", a.guestsOnly(a.registerPage)).Name("register")
 	app.Post("/register", a.guestsOnly(a.register)).Name("register.store").Takes(RegisterInput{})
 	app.Post("/register/passkey", a.guestsOnly(a.registerWithPasskey)).Name("register.passkey").Takes(PasskeyRegistrationInput{})
 	app.Get("/register/passkey/{token}", a.guestsOnly(a.registerPasskeyPage)).Name("register.passkey.create")
 	app.Post("/register/passkey/{token}/options", a.guestsOnly(a.registerPasskeyOptions)).Name("register.passkey.options")
 	app.Post("/register/passkey/{token}", a.guestsOnly(a.registerPasskey)).Name("register.passkey.store").Takes(RegisterPasskeyInput{})
-	app.Get("/login", a.guestsOnly(loginPage)).Name("login")
+	app.Get("/login", a.guestsOnly(a.loginPage)).Name("login")
 	app.Post("/login", a.guestsOnly(a.login)).Name("login.store").Takes(LoginInput{})
 	app.Post("/login/passkey/options", a.guestsOnly(a.passkeyLoginOptions)).Name("login.passkey.options")
 	app.Post("/login/passkey", a.guestsOnly(a.passkeyLogin)).Name("login.passkey").Takes(PasskeyInput{})
@@ -616,6 +641,12 @@ func newApp(cfg tug.Config, e env) (*tug.App, error) {
 	app.Post("/confirm-password", a.usersOnly(a.confirmPassword)).Name("password.confirm.store").Takes(ConfirmPasswordInput{})
 	app.Post("/confirm-password/passkey/options", a.usersOnly(a.confirmPasskeyOptions)).Name("password.confirm.passkey.options")
 	app.Post("/confirm-password/passkey", a.usersOnly(a.confirmWithPasskey)).Name("password.confirm.passkey").Takes(PasskeyInput{})
+	// Logging in with an account somewhere else, which the login, register
+	// and confirm pages offer, and the security page links: social.go. One
+	// route does both, as a provider takes one address to send the browser
+	// back to: a guest's callback logs in, and a user's links.
+	app.Get("/auth/{provider}", a.socialAsk).Name("social.ask")
+	app.Get("/auth/{provider}/callback", a.socialCallback).Name("social.callback")
 	app.Get("/verify-email", a.usersOnly(verifyEmailPage)).Name("verification.notice")
 	app.Post("/verify-email", a.usersOnly(a.resendVerification)).Name("verification.send")
 	app.Get("/verify-email/{id}/{token}", a.verifyEmail).Name("verification.verify")
@@ -645,6 +676,7 @@ func newApp(cfg tug.Config, e env) (*tug.App, error) {
 	app.Post("/settings/passkeys/options", a.usersOnly(verified(passwordConfirmed(a.newPasskeyOptions)))).Name("passkeys.options")
 	app.Post("/settings/passkeys", a.usersOnly(verified(passwordConfirmed(a.addPasskey)))).Name("passkeys.store").Takes(NewPasskeyInput{})
 	app.Delete("/settings/passkeys/{id}", a.usersOnly(verified(passwordConfirmed(a.removePasskey)))).Name("passkeys.destroy")
+	app.Delete("/settings/identities/{id}", a.usersOnly(verified(passwordConfirmed(a.removeIdentity)))).Name("identities.destroy")
 	app.Delete("/settings/logins", a.usersOnly(verified(passwordConfirmed(a.endOtherLogins)))).Name("logins.destroy-others")
 	app.Delete("/settings/logins/{id}", a.usersOnly(verified(passwordConfirmed(a.endLogin)))).Name("logins.destroy")
 	app.Get("/settings/appearance", a.usersOnly(appearancePage)).Name("appearance.edit")
@@ -656,6 +688,14 @@ func newApp(cfg tug.Config, e env) (*tug.App, error) {
 	app.Delete("/settings/tokens/{id}", a.usersOnly(verified(passwordConfirmed(a.revokeToken)))).Name("tokens.destroy")
 	api := app.Group("/api")
 	api.Get("/user", a.tokenUsers("user:read", apiUser)).Name("api.user")
+
+	// Each provider sends the browser back to the app's own callback,
+	// which has to be the address the app registered with it.
+	for _, p := range a.providers {
+		if p.RedirectURL, err = app.AbsoluteURL("social.callback", p.Provider.Name); err != nil {
+			return nil, err
+		}
+	}
 	return app, nil
 }
 

@@ -2,7 +2,8 @@
 
 `tug new -auth` makes an app with accounts, complete enough to ship: people
 register and verify their email, log in, with a code from an authenticator
-app too once they turn that on, reset a forgotten password with a link sent
+app too once they turn that on, or with an account they have somewhere
+else, Google's or GitHub's, reset a forgotten password with a link sent
 by email, change their profile, email, photo, password and appearance
 in their settings, see the browsers they're logged in from and log one
 out, make API tokens for a script or another service, or delete their
@@ -52,6 +53,8 @@ pgx and go-sql-driver/mysql, so `tug build` still makes a static binary.
 | `GET`, `POST /register/passkey/{token}`   | `register.passkey.create`, `register.passkey.store` | guests with the link |
 | `POST /register/passkey/{token}/options`  | `register.passkey.options`                    | guests with the link |
 | `GET`, `POST /login`                      | `login`, `login.store`                        | guests |
+| `GET /auth/{provider}`                    | `social.ask`                                  | everyone: guests log in, users link |
+| `GET /auth/{provider}/callback`           | `social.callback`                             | the provider sending the browser back |
 | `GET`, `POST /two-factor-challenge`       | `two-factor.login`, `two-factor.login.store`  | a login waiting for its code |
 | `POST /logout`                            | `logout`                                      | users |
 | `GET`, `POST /forgot-password`            | `password.request`, `password.email`          | guests |
@@ -70,6 +73,7 @@ pgx and go-sql-driver/mysql, so `tug build` still makes a static binary.
 | `POST`, `DELETE /settings/two-factor`     | `two-factor.enable`, `two-factor.disable`     | verified users, password confirmed |
 | `POST /settings/two-factor/confirm`       | `two-factor.confirm`                          | verified users, password confirmed |
 | `POST /settings/two-factor/recovery-codes` | `two-factor.recovery-codes`                  | verified users, password confirmed |
+| `DELETE /settings/identities/{id}`        | `identities.destroy`                          | verified users, password confirmed |
 | `DELETE /settings/logins/{id}`, `/settings/logins` | `logins.destroy`, `logins.destroy-others` | verified users, password confirmed |
 | `GET /settings/appearance`                | `appearance.edit`                             | users |
 
@@ -90,6 +94,7 @@ them.
   again.
 - `verify.go`: verifying an email. `twofactor.go`: two-factor logins.
   `passkeys.go`: passkeys, and registering with one.
+  `social.go`: logging in with an account somewhere else.
   `settings.go`: the settings pages.
   `photos.go`: a user's photo, on the app's disk. `tokens.go`: API
   tokens. `broadcasts.go`: the events a user's pages follow.
@@ -107,7 +112,7 @@ them.
 - The database's: `db.go`, which opens it, from the environment;
   `migrations/`, the migrations that make its tables, a file of SQL each,
   which `migrations.go` runs as the app starts, and has the `migrate`
-  command run; `users_db.go`, `passkeys_db.go`, `jobs_db.go`,
+  command run; `users_db.go`, `passkeys_db.go`, `identities_db.go`, `jobs_db.go`,
   `throttles_db.go`, `cache_db.go`, `sessions_db.go`, `tokens_db.go`,
   `broadcasts_db.go`, `notifications_db.go`, `logins_db.go` and
   `migrations_db.go`, the SQL of each;
@@ -116,7 +121,7 @@ them.
   Postgres or MySQL, `compose.yaml`, which runs the database in
   development.
 - `main_test.go`, `auth_test.go`, `settings_test.go`, `twofactor_test.go`,
-  `passkeys_test.go`, `passwordless_test.go`, `photos_test.go`, `jobs_test.go`,
+  `passkeys_test.go`, `social_test.go`, `passwordless_test.go`, `photos_test.go`, `jobs_test.go`,
   `throttles_test.go`, `cache_test.go`, `tokens_test.go`,
   `broadcasts_test.go`, `notifications_test.go`, `logins_test.go`,
   `migrations_test.go`, `account_test.go`, and on SQLite, `backup_test.go`: a test of each flow, in browsers of package
@@ -541,6 +546,76 @@ JSON, into what `navigator.credentials` takes, and its answer back into
 JSON. A passkey is for the site's domain, from `APP_URL`, as the links in
 mail are: under `tug dev`, `localhost`.
 
+### Logging in with Google or GitHub
+
+"Continue with Google" is on the login, register and confirm pages, and
+the security page links one to an account that's already here. The flow
+is package `auth`'s `Social` ([Logging in with another
+site](#logging-in-with-another-site)); `social.go` decides what an
+identity means for the app's own users, and keeps whose each is, in the
+`identities` table.
+
+The environment sets the providers up, and with none, there's no button
+and every route of it is a 404:
+
+```sh
+GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=...     # google
+GITHUB_CLIENT_ID=... GITHUB_CLIENT_SECRET=...     # github
+```
+
+Register the app at the provider with the callback it sends the browser
+back to, `<APP_URL>/auth/google/callback`, which `newApp` builds from the
+route; under `tug dev` that's `http://localhost:8080/auth/google/callback`.
+Half a pair, an ID with no secret, stops the app as it starts, rather
+than leave a button that can't work. `GOOGLE_AUTH_URL`,
+`GOOGLE_TOKEN_URL` and `GITHUB_USER_URL` point a provider at an instance
+of its own, as GitHub Enterprise is.
+
+One route answers both, since a provider takes one address to send the
+browser back to: what the callback does depends on who's asking.
+
+- **A guest whose identity is known** is logged in, through `a.logIn`,
+  with the login's row, its browser, and its notification of a browser
+  the account hasn't logged in from ([Browsers](#browsers)); an account
+  with two-factor logins on goes on to its code, since a login somewhere
+  else is one factor, not two.
+- **A guest whose identity is new** gets an account, verified, with no
+  password, by `addWithIdentity`, as a link that makes a passkey does
+  ([With a passkey](#with-a-passkey)), and the identity is its first way
+  in. The email has to be one the provider says is verified.
+- **A guest whose email has an account** is neither logged in nor
+  linked: "That email has an account already: log in to it, and link
+  Google on your security page." A provider's word about an address its
+  owner never showed this app is no way into the account that was made
+  with it, which is M46's reasoning again.
+- **A user** links it: the identity goes in the `identities` table, and
+  its owner is told, "A Google account was linked to your account", as a
+  new way in is. Linking asks for the password again, as adding a
+  passkey does.
+- **A user whose identity is already theirs** has confirmed it's them:
+  `auth.SetPasswordConfirmed`, as a passkey does. That's how an account
+  with neither password nor passkey confirms at all, so the page that
+  asks offers the providers it's linked to.
+- **A user whose identity is another account's** is turned away: an
+  account somewhere else logs in to one account here.
+
+The security page lists them under "Accounts elsewhere", each with the
+address the provider has and when it was last used, to unlink — but the
+last way into an account with no password and no passkey: "Add a
+password or a passkey first: an account needs a way in." Unlinking is
+told of too. An account linked to one can remove its password, as one
+with a passkey can.
+
+The asks and the callbacks count together, ten a minute from an address
+(`a.socialTries`), so neither is somewhere to hammer. The identity is
+kept by the provider's own subject, never the email: an email changes,
+and can be reassigned, and a subject doesn't. The email is kept beside it
+for the page to show.
+
+The buttons are plain links, `social-buttons.tsx`
+(`SocialButtons.vue`, `SocialButtons.svelte`), not visits of Inertia's,
+since the browser leaves the app for the provider's own page.
+
 ### Asking for the password again
 
 `passwordConfirmed` asks for the password when the user last typed it more
@@ -553,6 +628,10 @@ the page asks for a passkey alone. A form sent after the three
 hours ran out, such as the profile's left open all afternoon, can't be
 sent again for them: they go back to the page it was on, which
 `auth.SetIntended` keeps from the form's `Referer`, and send it again.
+An account with neither password nor passkey confirms by getting into an
+account it's linked to somewhere else again, which is the only thing it
+has: the page offers those
+([Logging in with Google or GitHub](#logging-in-with-google-or-github)).
 
 ### Settings
 
@@ -581,7 +660,10 @@ sent again for them: they go back to the page it was on, which
   ends every login made with the old one, and this browser logs in again
   with it. An account with a passkey removes its password, `DELETE
   /settings/password`, which ends the other logins as a new one does;
-  without a passkey, the password is its way in, and stays. Then passkeys and two-factor logins, above, and the browsers
+  without a passkey, or an account linked somewhere else, the password is
+  its way in, and stays. Then passkeys and two-factor logins, above, the
+  accounts the user logs in with somewhere else, to link and unlink
+  ([Logging in with Google or GitHub](#logging-in-with-google-or-github)), and the browsers
   the account is logged in from, each to log out, as one left on a lost
   laptop: [Browsers](#browsers).
 - **API tokens**: tokens for a script, the user's phone's app or another
@@ -847,7 +929,8 @@ else, its owner hears of, in the app and by mail: a new password, set in
 the settings or by a reset link, a first one, of an account made with a
 passkey, and a password removed; a new email, told at the old one, the
 address its owner may still read, as the new one gets its link to
-verify; two-factor logins turned off; a passkey added; an API token
+verify; two-factor logins turned off; a passkey added; an account somewhere else
+linked or unlinked; an API token
 made; and a login from a browser the account hasn't logged in from before
 ([Browsers](#browsers)). And wrong codes after the password, which say
 someone else has it, once a day ([Two-factor logins](#two-factor-logins)).
@@ -930,7 +1013,7 @@ starting at once take turns, each database in its own way:
   An instance holds `GET_LOCK` on one connection while it runs them.
 
 The SQL of each table is in a file of its own, `users_db.go`,
-`passkeys_db.go`, `jobs_db.go`, `throttles_db.go`, `cache_db.go`,
+`passkeys_db.go`, `identities_db.go`, `jobs_db.go`, `throttles_db.go`, `cache_db.go`,
 `sessions_db.go`, `tokens_db.go`, `broadcasts_db.go`,
 `notifications_db.go`,
 `logins_db.go` and `migrations_db.go`, beside the Go that's the same on any database, and
@@ -976,7 +1059,7 @@ server's own tools do it, or a managed database's backups.
 
 ### Throttles
 
-The starter's eight throttles count in the database, in a `throttles`
+The starter's nine throttles count in the database, in a `throttles`
 table, whose SQL is in `throttles_db.go`: every instance of the app
 counts the tries made at any of them, and a restart, as each deploy is,
 forgets none.
@@ -999,6 +1082,7 @@ a := &app{
 | `mails`      | reset links, links to register with a passkey, and verification links, one a minute | the email, or the user |
 | `reset-asks` | asks for a reset link, five a minute                                      | the address |
 | `registration-asks` | asks for a link to register with a passkey, five a minute          | the address |
+| `social`     | the asks and the callbacks of a login with another site, ten a minute      | the address |
 
 A row is a key's tries, and when their window ends. The key is the
 SHA-256 package `auth` makes of the throttle's name and what it counts
@@ -1911,7 +1995,3 @@ logs in with them from a `passkeytest.Authenticator`, as a phone would.
 - **Where a browser is**, as a place: the security page says the
   address it logged in from, and a place takes a database of where
   addresses are, such as MaxMind's.
-- **Logging in with another site**, such as GitHub or Google, in the
-  starter's own pages: package `auth` has the flow, as
-  [Social](#logging-in-with-another-site), and the starter has no buttons
-  for it yet.

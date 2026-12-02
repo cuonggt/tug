@@ -4,7 +4,8 @@ A [tug](https://github.com/cuonggt/tug) app: Go handlers render [[ .Framework ]]
 through Inertia, with no API in between. People register and verify their
 email, or register with a passkey, from a link mailed to them, and no
 password at all, log in, with a code from an authenticator app too if
-they turn that on, or with a passkey, reset a forgotten password, or get
+they turn that on, or with a passkey, or with an account they have
+somewhere else, Google's or GitHub's, reset a forgotten password, or get
 back in having lost their passkey, by email, and change their profile and
 photo, password and appearance in their settings.
 
@@ -36,7 +37,11 @@ go test ./...
   that every instance of the app shares.
 - `verify.go`: verifying an email by a mailed link. `twofactor.go`:
   two-factor logins. `passkeys.go`: passkeys, which browsers make at
-  `localhost` in development, not at an IP address. `settings.go`: the
+  `localhost` in development, not at an IP address. `social.go`: logging
+  in with an account somewhere else, Google's or GitHub's, which
+  `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `GITHUB_`'s, set up,
+  and which the security page links to an account that's already here:
+  with neither pair set, no page offers one. `settings.go`: the
   settings pages. `photos.go`: a user's photo, which they upload, kept in
   `files/` (or `FILES_PATH`), or with `FILESYSTEM_DISK=s3` in a bucket,
   through tug's package `storage`, and shown by links of the app's own,
@@ -67,7 +72,8 @@ go test ./...
 [[- if .SQLite ]]
 - `db.go`: the database, SQLite (`app.db`, or `DB_PATH`), through
   `database/sql`. The SQL of each table is beside the Go that's the same
-  on any database: `users_db.go`, `passkeys_db.go`, `jobs_db.go`,
+  on any database: `users_db.go`, `passkeys_db.go`,
+  `identities_db.go`, `jobs_db.go`,
   `throttles_db.go`, `tokens_db.go`, `broadcasts_db.go`,
   `notifications_db.go`, `migrations_db.go`, `cache_db.go`, the app's
   cache, for tug's package `cache`, which the starter keeps nothing in
@@ -82,7 +88,8 @@ go test ./...
 - `db.go`: the database, [[ if .MySQL ]]MySQL[[ else ]]Postgres[[ end ]] at `DB_URL`, through `database/sql`.
   `compose.yaml` runs it in development, and the tests make a database
   each on it. The SQL of each table is beside the Go that's the same on
-  any database: `users_db.go`, `passkeys_db.go`, `jobs_db.go`,
+  any database: `users_db.go`, `passkeys_db.go`,
+  `identities_db.go`, `jobs_db.go`,
   `throttles_db.go`, `tokens_db.go`, `broadcasts_db.go`,
   `notifications_db.go`, `migrations_db.go`, `cache_db.go`, the app's
   cache, for tug's package `cache`, which the starter keeps nothing in

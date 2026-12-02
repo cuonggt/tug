@@ -1072,7 +1072,7 @@ func answersTheDevTools(t *testing.T, dir string) {
 	if e.Meta.Component != "Auth/Login" || e.Meta.RequestType != "initial" {
 		t.Errorf("the entry's meta %+v", e.Meta)
 	}
-	if e.Route.Name != "login" || e.Route.URI != "/login" || e.Route.Action != "main.loginPage" || filepath.Base(e.Route.ActionSource.File) != "auth.go" {
+	if e.Route.Name != "login" || e.Route.URI != "/login" || e.Route.Action != "main.(*app).loginPage" || filepath.Base(e.Route.ActionSource.File) != "auth.go" {
 		t.Errorf("the entry's route %+v", e.Route)
 	}
 	if filepath.Base(e.RenderSource.File) != "auth.go" || !strings.HasSuffix(e.ComponentPath, filepath.Join("resources", "js", "pages", "Auth", "Login.tsx")) {

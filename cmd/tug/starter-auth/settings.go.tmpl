@@ -93,20 +93,29 @@ type DeleteAccountInput struct {
 }
 
 func (a *app) deleteAccount(c *tug.Ctx, user *User) error {
+	// A user with no password confirms it's them with a passkey. One with
+	// neither, whose way in is an account they have somewhere else, has
+	// nothing to type: getting in with that account is what confirmed it,
+	// as passwordConfirmed has it.
+	passkeys, _, err := a.passkeys.of(c.Context(), user.ID)
+	if err != nil {
+		return err
+	}
 	var in DeleteAccountInput
-	err := c.BindValid(&in, func(errs validate.Errors) {
+	err = c.BindValid(&in, func(errs validate.Errors) {
 		if user.Password && in.Password == "" {
 			errs.Add("password", "password is required")
-		} else if !user.Password && len(in.Credential) == 0 {
+		} else if !user.Password && len(passkeys) > 0 && len(in.Credential) == 0 {
 			errs.Add("passkey", "confirm it's you with your passkey")
 		}
 	})
 	if err != nil {
 		return err
 	}
-	if user.Password {
+	switch {
+	case user.Password:
 		err = a.checkPassword(c.Context(), user, "password", in.Password)
-	} else {
+	case len(passkeys) > 0:
 		err = a.checkPasskey(c, user, in.Credential)
 	}
 	if err != nil {
@@ -148,6 +157,12 @@ type SecurityProps struct {
 	// Passkeys are the user's passkeys, which log in with no password.
 	Passkeys []Passkey `json:"passkeys"`
 
+	// Identities are the accounts the user logs in with somewhere else,
+	// and Providers the ones the app is set up with, for the rest to be
+	// linked: social.go.
+	Identities []Identity       `json:"identities"`
+	Providers  []SocialProvider `json:"providers"`
+
 	// Browsers are the browsers the user is logged in from, this one
 	// first, each of which they can log out, and which has a page open
 	// now: logins.go. They're live, so a browser opened or closed
@@ -185,10 +200,16 @@ func (a *app) securityPage(c *tug.Ctx, user *User) error {
 		}
 		return logins, nil
 	})
+	linked, err := a.identities.of(ctx, user.ID)
+	if err != nil {
+		return err
+	}
 	props := SecurityProps{
-		User:     *user,
-		Passkeys: passkeys,
-		Browsers: browsers.Live(onUserChannel("presence.joined", "presence.left")),
+		User:       *user,
+		Passkeys:   passkeys,
+		Identities: labelled(linked),
+		Providers:  a.offered(),
+		Browsers:   browsers.Live(onUserChannel("presence.joined", "presence.left")),
 		RecoveryCodes: inertia.Optional(func() ([]string, error) {
 			return a.openCodes(user.RecoveryCodes)
 		}),
@@ -238,8 +259,9 @@ func (a *app) updatePassword(c *tug.Ctx, user *User) error {
 	return c.RedirectRoute("security.edit")
 }
 
-// removePassword removes the password of a user with a passkey, which logs
-// them in from then on. Without a passkey, the password is their way in.
+// removePassword removes the password of a user with a passkey, or an
+// account somewhere else that logs them in, which do from then on.
+// Without either, the password is their way in.
 func (a *app) removePassword(c *tug.Ctx, user *User) error {
 	if !user.Password {
 		return c.RedirectRoute("security.edit")
@@ -248,14 +270,18 @@ func (a *app) removePassword(c *tug.Ctx, user *User) error {
 	if err != nil {
 		return err
 	}
-	if len(listed) == 0 {
-		Failure.Set(c, "Add a passkey first: an account needs a way in.")
+	linked, err := a.identities.of(c.Context(), user.ID)
+	if err != nil {
+		return err
+	}
+	if len(listed) == 0 && len(linked) == 0 {
+		Failure.Set(c, "Add a passkey, or link an account you have somewhere else, first: an account needs a way in.")
 		return c.RedirectRoute("security.edit")
 	}
 	if err := a.newPassword(c, user, "", "password-removed"); err != nil {
 		return err
 	}
-	Success.Set(c, "Password removed: your passkeys log you in. You've been logged out everywhere else.")
+	Success.Set(c, "Password removed: your passkeys, and the accounts you've linked, log you in. You've been logged out everywhere else.")
 	return c.RedirectRoute("security.edit")
 }
 

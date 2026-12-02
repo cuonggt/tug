@@ -8,6 +8,10 @@ export const frontends = [
   { name: 'svelte', flags: ['-svelte'], port: 8203 },
 ].filter((f) => !process.env.FRONTENDS || process.env.FRONTENDS.split(',').includes(f.name))
 
+// providerPort is where the site the apps log people in with listens,
+// which the suite runs itself: provider.ts.
+export const providerPort = 8204
+
 // appDir is where a frontend's app is: setup.ts makes the apps under
 // TUG_E2E_DIR, and sets it for the tests when it's a directory of its own.
 export function appDir(frontend: string): string {

@@ -3,6 +3,7 @@
   import Head from '@/Head.svelte'
   import Heading from '@/components/Heading.svelte'
   import InputError from '@/components/InputError.svelte'
+  import IdentitySettings from '@/components/IdentitySettings.svelte'
   import LoginSettings from '@/components/LoginSettings.svelte'
   import PasskeySettings from '@/components/PasskeySettings.svelte'
   import PasswordInput from '@/components/PasswordInput.svelte'
@@ -19,8 +20,8 @@
   // Security changes the user's password, which logs them out everywhere
   // else, or sets one, for an account made with a passkey, or removes it,
   // for one with a passkey to log in with; turns two-factor logins on and
-  // off, keeps their passkeys, and lists the browsers they're logged in
-  // from.
+  // off, keeps their passkeys and the accounts they log in with somewhere
+  // else, and lists the browsers they're logged in from.
   let props: PageProps<'Settings/Security'> = $props()
 
   // The form, typed by its route's input, as tug gen writes it from the
@@ -64,9 +65,9 @@
       <Button type="submit" disabled={processing}>{props.user.password ? t('Change the password') : t('Set a password')}</Button>
     {/snippet}
   </PasswordForm>
-  {#if props.user.password && props.passkeys.length > 0}
+  {#if props.user.password && (props.passkeys.length > 0 || props.identities.length > 0)}
     <div class="space-y-2">
-      <p class="text-sm text-muted-foreground">{t('Your passkeys log you in without it.')}</p>
+      <p class="text-sm text-muted-foreground">{t("Your passkeys, and the accounts you've linked, log you in without it.")}</p>
       <Button variant="outline" onclick={() => router.delete(route('user-password.destroy'), { preserveScroll: true })}>
         {t('Remove the password')}
       </Button>
@@ -74,5 +75,6 @@
   {/if}
 </section>
 <PasskeySettings {...props} />
+<IdentitySettings {...props} />
 <TwoFactorSettings {...props} />
 <LoginSettings {...props} />

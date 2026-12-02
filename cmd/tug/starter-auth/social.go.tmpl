@@ -1,0 +1,475 @@
+package main
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/cuonggt/tug"
+	"github.com/cuonggt/tug/auth"
+)
+
+// Logging in with an account somewhere else, Google's or GitHub's: the
+// login, register and confirm pages carry a button for each provider the
+// app is set up with, and the security page links and unlinks them.
+// Package auth does the OAuth 2.0 flow, and says who the provider says
+// came back; this file keeps whose each account is, in the identities
+// table, and decides what an identity does: log in, link, or make an
+// account.
+//
+// The environment sets the providers up, GOOGLE_CLIENT_ID and
+// GOOGLE_CLIENT_SECRET or GITHUB_'s: with none, there's no button, and
+// every one of these routes is a 404.
+
+// Identity is an account a user has somewhere else, which logs them in,
+// as their security page lists it.
+type Identity struct {
+	ID       int64  `json:"id"`
+	Provider string `json:"provider"` // "google", as its routes name it
+
+	// Label is the provider as a page says it, which the table doesn't
+	// keep: the handlers fill it in, since what the app calls a provider
+	// is the app's, not the row's.
+	Label string `json:"label"`
+
+	// Email is the address the provider had for them when they last logged
+	// in with it, which the page shows, and which nothing is found by: an
+	// account is found by the provider's own subject, in the table alone.
+	Email      string     `json:"email"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	LastUsedAt *time.Time `json:"lastUsedAt"` // null until it logs in
+}
+
+// SocialProps are the props of the pages that offer the providers with a
+// button each: the login and register pages.
+type SocialProps struct {
+	Providers []SocialProvider `json:"providers"`
+}
+
+// SocialProvider is a provider as a page offers it: its name, which its
+// routes carry, and its label, as the button says it.
+type SocialProvider struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+}
+
+// written are the providers the starter knows, with the endpoints and the
+// scopes an identity needs: see providersFromEnv.
+var written = []auth.Provider{auth.Google, auth.GitHub}
+
+// labels are the providers' names as a page says them, which their own
+// names aren't: github is GitHub. One the starter doesn't know is
+// capitalized.
+var labels = map[string]string{"google": "Google", "github": "GitHub"}
+
+func label(provider string) string {
+	if l, ok := labels[provider]; ok {
+		return l
+	}
+	return capitalized(provider)
+}
+
+// providersFromEnv is the providers the environment sets the app up with,
+// which main reads: the app's client at each, GOOGLE_CLIENT_ID and
+// GOOGLE_CLIENT_SECRET or GITHUB_'s, with half of one an error, since a
+// button that can't work is worse than none. GOOGLE_AUTH_URL,
+// GOOGLE_TOKEN_URL and GITHUB_USER_URL point a provider at an instance of
+// its own, as GitHub Enterprise is.
+func providersFromEnv() ([]*auth.Social, error) {
+	var set []*auth.Social
+	for _, p := range written {
+		name := strings.ToUpper(p.Name)
+		id, secret := os.Getenv(name+"_CLIENT_ID"), os.Getenv(name+"_CLIENT_SECRET")
+		if id == "" && secret == "" {
+			continue
+		}
+		if id == "" || secret == "" {
+			return nil, fmt.Errorf("%[1]s_CLIENT_ID and %[1]s_CLIENT_SECRET go together: set both to log in with %[2]s, or neither", name, label(p.Name))
+		}
+		p.AuthURL = cmp.Or(os.Getenv(name+"_AUTH_URL"), p.AuthURL)
+		p.TokenURL = cmp.Or(os.Getenv(name+"_TOKEN_URL"), p.TokenURL)
+		p.UserURL = cmp.Or(os.Getenv(name+"_USER_URL"), p.UserURL)
+		set = append(set, &auth.Social{Provider: p, ClientID: id, ClientSecret: secret})
+	}
+	return set, nil
+}
+
+// offered are the providers the app is set up with, as a page offers
+// them, in the order the environment's variables are read in.
+func (a *app) offered() []SocialProvider {
+	offered := []SocialProvider{}
+	for _, p := range a.providers {
+		offered = append(offered, SocialProvider{Name: p.Provider.Name, Label: label(p.Provider.Name)})
+	}
+	return offered
+}
+
+// linkedTo are the providers the user's identities are at, as a page
+// offers them: the page that asks for the password again, where getting
+// into one of them again confirms it's the owner. A provider the app is
+// no longer set up with is left out, its button having nowhere to go.
+func (a *app) linkedTo(listed []Identity) []SocialProvider {
+	offered := []SocialProvider{}
+	for _, p := range a.offered() {
+		for _, l := range listed {
+			if l.Provider == p.Name {
+				offered = append(offered, p)
+				break
+			}
+		}
+	}
+	return offered
+}
+
+// provider is the provider a request's {provider} names, or a 404: an app
+// with none set up has no provider by any name.
+func (a *app) provider(c *tug.Ctx) (*auth.Social, error) {
+	for _, p := range a.providers {
+		if p.Provider.Name == c.Param("provider") {
+			return p, nil
+		}
+	}
+	return nil, tug.NewHTTPError(http.StatusNotFound, "no such provider")
+}
+
+// socialAsk starts a login with a provider, or, for a user who's logged
+// in, the linking of their account to one: it keeps the state and the
+// verifier in the session, and sends the browser to the provider, which
+// asks the person and sends them back to socialCallback. Its button is a
+// link, not a visit of Inertia's: the browser leaves the app for the
+// provider's own page.
+func (a *app) socialAsk(c *tug.Ctx) error {
+	p, err := a.provider(c)
+	if err != nil {
+		return err
+	}
+	user, err := a.user(c.Request())
+	if err != nil {
+		return err
+	}
+	if user != nil {
+		if user.EmailVerifiedAt == nil {
+			return c.RedirectRoute("verification.notice")
+		}
+		// Linking is a change to the account's ways in, which asks for the
+		// password again, as adding a passkey does. An account with
+		// neither password nor passkey has nothing to ask for: getting in
+		// with a provider it's already linked to is what confirms it's
+		// them, which the callback does before it links anything new.
+		ways, err := a.otherWaysIn(c.Context(), user)
+		if err != nil {
+			return err
+		}
+		if ways > 0 && !auth.PasswordConfirmed(c.Session(), confirmFor) {
+			// Confirming comes back here, and asks again.
+			auth.SetIntended(c.Session(), c.Request())
+			return c.RedirectRoute("password.confirm")
+		}
+	}
+	if wait, err := a.socialTries.Try(c.Context(), c.IP()); err != nil {
+		return err
+	} else if wait > 0 {
+		Failure.Set(c, tooMany(wait))
+		return c.RedirectRoute(backTo(user))
+	}
+	to, err := p.Start(c.Session())
+	if err != nil {
+		return err
+	}
+	return c.Redirect(to)
+}
+
+// socialCallback answers the provider sending the browser back: it reads
+// who logged in there, and logs that account in, confirms it's its owner,
+// links the identity to the account that's logged in, or makes an account
+// for it.
+func (a *app) socialCallback(c *tug.Ctx) error {
+	p, err := a.provider(c)
+	if err != nil {
+		return err
+	}
+	user, err := a.user(c.Request())
+	if err != nil {
+		return err
+	}
+	// The asks and the callbacks count together, by address: neither is
+	// somewhere to hammer, and a flow is one of each.
+	if wait, err := a.socialTries.Try(c.Context(), c.IP()); err != nil {
+		return err
+	} else if wait > 0 {
+		Failure.Set(c, tooMany(wait))
+		return c.RedirectRoute(backTo(user))
+	}
+	id, err := p.Finish(c.Context(), c.Session(), c.Request().URL.Query())
+	if errors.Is(err, auth.ErrDenied) {
+		// They pressed cancel at the provider: nothing went wrong, so
+		// nothing is said.
+		return c.RedirectRoute(backTo(user))
+	}
+	if err != nil {
+		// A state that isn't this session's, a code sent twice, a provider
+		// that wouldn't swap it: what went wrong goes to the log, and
+		// whoever asked is told to try again.
+		slog.WarnContext(c.Context(), "a login with another site didn't work", "provider", p.Provider.Name, "err", err)
+		Failure.Set(c, "That didn't work: try again.")
+		return c.RedirectRoute(backTo(user))
+	}
+	owner, row, err := a.identities.byProvider(c.Context(), id.Provider, id.Subject)
+	if err != nil && !errors.Is(err, errNoIdentity) {
+		return err
+	}
+	linked := err == nil
+	switch {
+	case user != nil && linked && owner == user.ID:
+		// The account's own, which it's just been got into again: that
+		// confirms it's the owner, as a passkey does, and is how an
+		// account with no password and no passkey confirms at all.
+		if err := a.identities.used(c.Context(), row, id.Email); err != nil {
+			return err
+		}
+		auth.SetPasswordConfirmed(c.Session())
+		return toIntended(c)
+	case user != nil && linked:
+		Failure.Set(c, "That "+label(id.Provider)+" account is linked to another account already.")
+		return c.RedirectRoute("security.edit")
+	case user != nil:
+		return a.linkIdentity(c, user, id)
+	case linked:
+		return a.logInWith(c, owner, row, id)
+	}
+	return a.registerWithIdentity(c, id)
+}
+
+// logInWith logs in the account an identity belongs to, as the login page
+// does with a password: with the login's row, its browser and its
+// notification of a browser the account hasn't logged in from, and the
+// code from the phone after it for an account that asks for one, since
+// the provider is one factor, not two. The session lasts as long as the
+// app's do: there's no form to tick "Remember me" on.
+func (a *app) logInWith(c *tug.Ctx, owner, row int64, id auth.Identity) error {
+	u, err := a.users.byID(c.Context(), owner)
+	if errors.Is(err, errNoUser) {
+		// The account has gone since the identity was read, and its rows
+		// with it: there's nothing to log in to.
+		Failure.Set(c, "That account has gone.")
+		return c.RedirectRoute("login")
+	}
+	if err != nil {
+		return err
+	}
+	if err := a.identities.used(c.Context(), row, id.Email); err != nil {
+		return err
+	}
+	if err := a.socialTries.Clear(c.Context(), c.IP()); err != nil {
+		return err
+	}
+	s := c.Session()
+	if u.TwoFactor {
+		auth.StartTwoFactor(s, u.authID())
+		s.Delete(resetLoginKey)
+		return c.RedirectRoute("two-factor.login")
+	}
+	if err := a.logIn(c, u, true); err != nil {
+		return err
+	}
+	if !u.Password {
+		// An account with no password confirms it's them with a passkey or
+		// with a provider: getting in with one is that confirmation.
+		auth.SetPasswordConfirmed(s)
+	}
+	return toIntended(c)
+}
+
+// linkIdentity links the account someone's logged in to to an account
+// they have somewhere else, which logs them in from then on, and tells
+// them of it: a new way into the account is a change its owner should
+// hear of.
+func (a *app) linkIdentity(c *tug.Ctx, user *User, id auth.Identity) error {
+	who := label(id.Provider)
+	if !auth.PasswordConfirmed(c.Session(), confirmFor) {
+		// The ask let them through without it, as an account with neither
+		// password nor passkey has nothing to confirm with but a provider
+		// it's linked to: that's the one above, not this one.
+		Failure.Set(c, "Confirm it's you first, and then link "+who+".")
+		return c.RedirectRoute("password.confirm")
+	}
+	// The identity and the notification that tells its owner of it are
+	// kept together: a way into the account no one hears of is worse than
+	// none.
+	err := a.inTx(c.Context(), func(tx *sql.Tx) error {
+		if err := a.identities.in(tx).add(c.Context(), user.ID, id); err != nil {
+			return err
+		}
+		return a.notify(c.Context(), tx, user.ID, "identity-added", noticeData{Provider: who})
+	})
+	if errors.Is(err, errIdentityTaken) {
+		Failure.Set(c, "That "+who+" account is linked to another account already.")
+		return c.RedirectRoute("security.edit")
+	}
+	if err != nil {
+		return err
+	}
+	Success.Set(c, who+" linked: it logs you in with no password.")
+	return c.RedirectRoute("security.edit")
+}
+
+// registerWithIdentity makes an account for an identity whose email has
+// none, verified, with no password, as a link that makes a passkey does,
+// and logs in. The identity is its first way in.
+func (a *app) registerWithIdentity(c *tug.Ctx, id auth.Identity) error {
+	who := label(id.Provider)
+	if id.Email == "" || !id.Verified {
+		// A provider that won't say an address has been verified says
+		// nothing about who owns it, and a link mailed to the address is
+		// how someone shows this app that it's theirs.
+		Failure.Set(c, who+" hasn't verified that email. Register with your email and a password, and link "+who+" after.")
+		return c.RedirectRoute("register")
+	}
+	if _, err := a.users.byEmail(c.Context(), id.Email); err == nil {
+		// No account is handed over on a provider's word about an email
+		// whose owner never showed it to this app.
+		Failure.Set(c, "That email has an account already: log in to it, and link "+who+" on your security page.")
+		return c.RedirectRoute("login")
+	} else if !errors.Is(err, errNoUser) {
+		return err
+	}
+	name := strings.TrimSpace(id.Name)
+	if name == "" {
+		name, _, _ = strings.Cut(id.Email, "@") // a provider that gave none
+	}
+	if runes := []rune(name); len(runes) > 100 {
+		name = string(runes[:100]) // as long as the app's own forms allow
+	}
+	// The account and its identity are kept together: an account with no
+	// way in would be nobody's.
+	var u *User
+	err := a.inTx(c.Context(), func(tx *sql.Tx) error {
+		var err error
+		if u, err = a.users.in(tx).addWithIdentity(c.Context(), name, id.Email, c.Locale()); err != nil {
+			return err
+		}
+		return a.identities.in(tx).add(c.Context(), u.ID, id)
+	})
+	if errors.Is(err, errEmailTaken) {
+		Failure.Set(c, "That email has an account already: log in to it, and link "+who+" on your security page.")
+		return c.RedirectRoute("login")
+	}
+	if errors.Is(err, errIdentityTaken) {
+		Failure.Set(c, "That "+who+" account is linked to another account already: log in to it.")
+		return c.RedirectRoute("login")
+	}
+	if err != nil {
+		return err
+	}
+	// Registering tells of nothing: the account is new, and whoever made
+	// it is here.
+	if err := a.logIn(c, u, false); err != nil {
+		return err
+	}
+	auth.SetPasswordConfirmed(c.Session())
+	Success.Set(c, "Welcome, "+u.Name+"!")
+	return c.RedirectRoute("dashboard")
+}
+
+// removeIdentity unlinks one of the user's accounts somewhere else, and
+// tells them of it, but the last way into an account with no password and
+// no passkey, which is its way in.
+func (a *app) removeIdentity(c *tug.Ctx, user *User) error {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		return tug.NewHTTPError(http.StatusNotFound, "account not found")
+	}
+	listed, err := a.identities.of(c.Context(), user.ID)
+	if err != nil {
+		return err
+	}
+	gone := -1
+	for i, l := range listed {
+		if l.ID == id {
+			gone = i
+		}
+	}
+	if gone < 0 {
+		return tug.NewHTTPError(http.StatusNotFound, "account not found")
+	}
+	ways, err := a.otherWaysIn(c.Context(), user)
+	if err != nil {
+		return err
+	}
+	if ways == 0 && len(listed) == 1 {
+		Failure.Set(c, "Add a password or a passkey first: an account needs a way in.")
+		return c.RedirectRoute("security.edit")
+	}
+	who := label(listed[gone].Provider)
+	err = a.inTx(c.Context(), func(tx *sql.Tx) error {
+		removed, err := a.identities.in(tx).remove(c.Context(), user.ID, id)
+		if err != nil || !removed {
+			return err
+		}
+		return a.notify(c.Context(), tx, user.ID, "identity-removed", noticeData{Provider: who})
+	})
+	if err != nil {
+		return err
+	}
+	Success.Set(c, who+" unlinked.")
+	return c.RedirectRoute("security.edit")
+}
+
+// otherWaysIn is how many ways into the user's account there are besides
+// the accounts it's linked to somewhere else: their password, and each of
+// their passkeys. An account with none is got into by a provider alone,
+// so a provider is what confirms it's them, and the last of them can't be
+// unlinked.
+func (a *app) otherWaysIn(ctx context.Context, user *User) (int, error) {
+	listed, _, err := a.passkeys.of(ctx, user.ID)
+	if err != nil {
+		return 0, err
+	}
+	ways := len(listed)
+	if user.Password {
+		ways++
+	}
+	return ways, nil
+}
+
+// labelled gives each identity its provider's label, as a page says it.
+func labelled(listed []Identity) []Identity {
+	for i := range listed {
+		listed[i].Label = label(listed[i].Provider)
+	}
+	return listed
+}
+
+// backTo is the page a flow that can't go on goes back to: the security
+// page for a user who was linking, and the login page for a guest.
+func backTo(user *User) string {
+	if user != nil {
+		return "security.edit"
+	}
+	return "login"
+}
+
+var (
+	errNoIdentity    = errors.New("no such identity")
+	errIdentityTaken = errors.New("the account is linked to an account already")
+)
+
+// identities are the accounts the users log in with somewhere else, in the
+// database: the identities table, whose queries are in identities_db.go.
+type identities struct {
+	db dbtx
+}
+
+// in is the identities as tx reads and writes them, for a handler that
+// writes in one transaction: see inTx.
+func (is *identities) in(tx *sql.Tx) *identities {
+	return &identities{db: tx}
+}

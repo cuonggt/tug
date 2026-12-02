@@ -13,6 +13,7 @@
   import Head from '@/Head.svelte'
   import InputError from '@/components/InputError.svelte'
   import PasswordInput from '@/components/PasswordInput.svelte'
+  import SocialButtons from '@/components/SocialButtons.svelte'
   import { Button } from '@/components/ui/button'
   import { Label } from '@/components/ui/label'
   import { useLang } from '@/lib/lang'
@@ -27,9 +28,10 @@
   // ConfirmPassword asks for the password again before the settings that
   // could hand the account to someone else: passwordConfirmed in auth.go
   // sends users here when they last typed it over three hours ago. One of
-  // their passkeys says it's them as well, and alone for an account with no
-  // password.
-  let { password, passkeys }: PageProps<'Auth/ConfirmPassword'> = $props()
+  // their passkeys says it's them as well, as does getting into an account
+  // they've linked somewhere else again, and those alone for an account
+  // with no password.
+  let { password, passkeys, providers }: PageProps<'Auth/ConfirmPassword'> = $props()
   let works = $state(false)
   let failure = $state<string>()
   onMount(() => {
@@ -81,3 +83,4 @@
     <InputError message={page.props.errors.passkey ?? failure} />
   </div>
 {/if}
+<SocialButtons {providers} />

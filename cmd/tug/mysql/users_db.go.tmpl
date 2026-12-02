@@ -59,6 +59,27 @@ func (us *users) addWithPasskey(ctx context.Context, name, email string, handle 
 	return us.byID(ctx, id)
 }
 
+// addWithIdentity adds a user who registers with an account they have
+// somewhere else, or returns errEmailTaken when the email has an account:
+// with no password, and the email verified, which the provider says it
+// has.
+func (us *users) addWithIdentity(ctx context.Context, name, email, locale string) (*User, error) {
+	res, err := us.db.ExecContext(ctx, `
+		INSERT INTO users (name, email, password_hash, email_verified_at, locale) VALUES (?, ?, '', CURRENT_TIMESTAMP(6), ?)`,
+		name, email, locale)
+	if taken(err) {
+		return nil, errEmailTaken
+	}
+	if err != nil {
+		return nil, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+	return us.byID(ctx, id)
+}
+
 // setProfile stores a user's name and email, or returns errEmailTaken when
 // another account has the email. A new email isn't verified, whoever
 // verified the old one; the same email in another case is still the same.

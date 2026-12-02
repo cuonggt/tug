@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { authenticator, expect, logIn, logOut, madeToken, mailedLink, newUser, opened, register, registered, test, totp } from './helpers'
+import { authenticator, expect, linkedProvider, logIn, logOut, madeToken, mailedLink, newUser, opened, register, registered, test, totp } from './helpers'
 
 // WCAG 2.2's A and AA, as axe-core checks them: WCAG 2.1's AA, which the
 // laws that require accessibility point at, and 2.2's few criteria more.
@@ -88,6 +88,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await opened(page, path)
         await accessible(page, what)
       }
+      // The security page with an account linked somewhere else, which
+      // logs in with no password.
+      await linkedProvider(page, user)
+      await accessible(page, 'the security settings, with an account linked')
       // A token made is shown once, and is a notification, which the bell
       // and its list have.
       await madeToken(page, 'My script')

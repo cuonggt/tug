@@ -39,7 +39,7 @@ test('an account with no password sets one, and removes it again, with a passkey
 
   await opened(page, '/settings/security')
   await page.getByRole('button', { name: 'Remove the password' }).click()
-  await expect(page.getByText('Password removed: your passkeys log you in.')).toBeVisible()
+  await expect(page.getByText("Password removed: your passkeys, and the accounts you've linked, log you in.")).toBeVisible()
   await logOut(page)
   await logIn(page, user)
   await expect(page.getByText("the email and password don't match an account")).toBeVisible()

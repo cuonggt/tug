@@ -2,6 +2,7 @@
 import { createForm, Head, router } from '@inertiajs/vue3'
 import Heading from '@/components/Heading.vue'
 import InputError from '@/components/InputError.vue'
+import IdentitySettings from '@/components/IdentitySettings.vue'
 import LoginSettings from '@/components/LoginSettings.vue'
 import PasskeySettings from '@/components/PasskeySettings.vue'
 import PasswordInput from '@/components/PasswordInput.vue'
@@ -18,8 +19,8 @@ const { t } = useLang()
 // Security changes the user's password, which logs them out everywhere
 // else, or sets one, for an account made with a passkey, or removes it,
 // for one with a passkey to log in with; turns two-factor logins on and
-// off, keeps their passkeys, and lists the browsers they're logged in
-// from.
+// off, keeps their passkeys and the accounts they log in with somewhere
+// else, and lists the browsers they're logged in from.
 const props = defineProps<Pages['Settings/Security'] & SharedProps>()
 
 // The form, typed by its route's input, as tug gen writes it from the Go:
@@ -63,12 +64,13 @@ const PasswordForm = createForm<Inputs['user-password.update']>()
       </div>
       <Button type="submit" :disabled="processing">{{ user.password ? t('Change the password') : t('Set a password') }}</Button>
     </PasswordForm>
-    <div v-if="user.password && passkeys.length > 0" class="space-y-2">
-      <p class="text-sm text-muted-foreground">{{ t('Your passkeys log you in without it.') }}</p>
+    <div v-if="user.password && (passkeys.length > 0 || identities.length > 0)" class="space-y-2">
+      <p class="text-sm text-muted-foreground">{{ t("Your passkeys, and the accounts you've linked, log you in without it.") }}</p>
       <Button variant="outline" @click="router.delete(route('user-password.destroy'), { preserveScroll: true })">{{ t('Remove the password') }}</Button>
     </div>
   </section>
   <PasskeySettings v-bind="props" />
+  <IdentitySettings v-bind="props" />
   <TwoFactorSettings v-bind="props" />
   <LoginSettings v-bind="props" />
 </template>

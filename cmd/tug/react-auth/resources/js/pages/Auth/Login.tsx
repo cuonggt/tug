@@ -3,6 +3,7 @@ import { KeyRound, LoaderCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import InputError from '@/components/input-error'
 import PasswordInput from '@/components/password-input'
+import SocialButtons from '@/components/social-buttons'
 import TextLink from '@/components/text-link'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -11,12 +12,13 @@ import { Label } from '@/components/ui/label'
 import { useLang } from '@/lib/lang'
 import { autofillWorks, dismissed, getPasskey, type Json, optionsFrom, passkeysWork } from '@/lib/passkeys'
 import { text } from '@/tug/lang'
+import type { PageProps } from '@/tug/pages'
 import { form, route, type Inputs } from '@/tug/routes'
 
 // Login logs in with an email and password, or with a passkey, which the
 // browser offers in the email field's autofill too. passkeyLogin in
 // passkeys.go takes the passkey's.
-export default function Login() {
+export default function Login({ providers }: PageProps<'Auth/Login'>) {
   const { t } = useLang()
 
   const { errors } = usePage().props
@@ -118,6 +120,7 @@ export default function Login() {
           <InputError message={errors.passkey ?? failure} />
         </div>
       )}
+      <SocialButtons providers={providers} />
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t('No account yet?')} <TextLink href={route('register')}>{t('Register')}</TextLink>
       </p>

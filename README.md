@@ -43,7 +43,7 @@ Encrypt, sessions kept on the server where they hold more than a cookie
 takes, and starters in React, Vue or Svelte, whose notes tell a coding
 agent how to change them, one with accounts, from
 registering to two-factor logins, passkeys, in place of a password too,
-a profile photo, API tokens,
+logging in with a Google or GitHub account, a profile photo, API tokens,
 notifications in the app and by mail, and the browsers an account is
 logged in from, each to log out, in SQLite, Postgres or MySQL.
 [The guide](docs/README.md) covers all of it, each package's
@@ -251,7 +251,9 @@ func showPost(c *tug.Ctx) error {
 - **Accounts**: `tug new -auth` makes an app where people register and
   verify their email, or register with a passkey from a link mailed to
   them, with no password at all, log in, with a code from an
-  authenticator app too once they turn that on, or with a passkey, reset
+  authenticator app too once they turn that on, or with a passkey, or
+  with an account they have somewhere else, Google's or GitHub's, which
+  they link on their security page, reset
   a forgotten password, or get back in having lost their passkey, by
   email, change their profile and photo, password, set or removed, and
   appearance in settings, see the browsers they're logged in from and
@@ -268,7 +270,8 @@ func showPost(c *tug.Ctx) error {
   an ID of its own, by which the app ends one from another browser, signed
   tokens for reset, verification and registration links, two-factor codes
   and recovery codes kept encrypted, passkeys, WebAuthn's checks on the standard
-  library, asking for the password again, API tokens kept as their hashes,
+  library, logins with another site, OAuth 2.0's code flow with PKCE,
+  asking for the password again, API tokens kept as their hashes,
   throttles on guessing, whose counts every instance of the app shares,
   and abilities, what a user may do with a thing, whose no is a 403 that
   says why.

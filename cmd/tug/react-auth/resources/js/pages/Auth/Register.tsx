@@ -3,6 +3,7 @@ import { KeyRound, LoaderCircle, LockKeyhole } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import InputError from '@/components/input-error'
 import PasswordInput from '@/components/password-input'
+import SocialButtons from '@/components/social-buttons'
 import TextLink from '@/components/text-link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { useLang } from '@/lib/lang'
 import { passkeysWork } from '@/lib/passkeys'
 import { text } from '@/tug/lang'
+import type { PageProps } from '@/tug/pages'
 import { form, route, type Inputs } from '@/tug/routes'
 
 // Register checks each field with the server as it's left, as BindValid in
@@ -17,7 +19,7 @@ import { form, route, type Inputs } from '@/tug/routes'
 // browser makes passkeys, the account can have one in place of a password:
 // the form sends the name and the email alone, and registerWithPasskey in
 // passkeys.go mails a link, whose page makes the passkey and the account.
-export default function Register() {
+export default function Register({ providers }: PageProps<'Auth/Register'>) {
   const { t } = useLang()
 
   // Known once the page is in the browser, so the server's HTML is the same.
@@ -108,6 +110,7 @@ export default function Register() {
           {withPasskey ? t('Use a password instead') : t('Use a passkey instead')}
         </Button>
       )}
+      <SocialButtons providers={providers} />
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t('Have an account?')} <TextLink href={route('login')}>{t('Log in')}</TextLink>
       </p>
