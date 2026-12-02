@@ -23,6 +23,9 @@
 //   - Passkeys logs users in with passkeys, WebAuthn's credentials: it
 //     makes the options a browser needs, and checks what it answers.
 //     Package passkeytest has an authenticator in software, for tests.
+//   - Social logs users in with an account they have somewhere else,
+//     Google's or GitHub's, by OAuth 2.0 with PKCE: it builds the URL to
+//     send the browser to, and reads who the provider says came back.
 //
 // Finding users, by ID or by email, is the app's own business: the auth
 // starter, tug new -auth, has a whole app made of these, with its users in
@@ -78,7 +81,8 @@ var now = time.Now
 //
 // A login starts afresh: a password confirmed before it (see
 // PasswordConfirmed), a login waiting for its second factor (see
-// StartTwoFactor), and a passkey asked for (see Passkeys), are forgotten,
+// StartTwoFactor), a passkey asked for (see Passkeys), and a login with
+// another site started (see Social), are forgotten,
 // and the session takes an ID of its own where one is kept on the server
 // (see session.Session.Rotate), so a session someone else set in the
 // browser isn't the one that ends up logged in.
@@ -90,6 +94,7 @@ func Login(s *session.Session, id, passwordHash string) {
 	s.Delete(confirmedKey)
 	s.Delete(pendingKey)
 	s.Delete(passkeyKey)
+	s.Delete(socialKey)
 	s.Set(idKey, id)
 	s.Set(checkKey, fingerprint(passwordHash))
 	s.Set(loginKey, rand.Text())

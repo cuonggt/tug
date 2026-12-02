@@ -3,9 +3,11 @@ package auth_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"time"
 
@@ -102,4 +104,68 @@ func ExampleLogin() {
 	handler.ServeHTTP(httptest.NewRecorder(), req)
 	// Output:
 	// 42 true true false
+}
+
+// Social logs users in with an account they have somewhere else, by OAuth
+// 2.0's authorization code flow with PKCE: Start sends the browser to the
+// provider, and Finish reads who the provider says came back. Whose
+// account an identity is stays the app's to keep, by its Subject.
+func ExampleSocial() {
+	// The provider, which an app has as auth.Google or auth.GitHub. This
+	// one answers the code with an id_token, as Google does.
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		claims := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"1234","email":"ann@example.com","email_verified":true,"name":"Ann"}`))
+		fmt.Fprintf(w, `{"access_token":"a-token","id_token":"header.%s.signature"}`, claims)
+	}))
+	defer provider.Close()
+
+	sessions, err := session.New(session.Config{Keys: [][]byte{make([]byte, 32)}})
+	if err != nil {
+		panic(err)
+	}
+	google := &auth.Social{
+		Provider: auth.Provider{
+			Name:     "google",
+			AuthURL:  provider.URL + "/authorize",
+			TokenURL: provider.URL + "/token",
+			Scopes:   []string{"openid", "email", "profile"},
+		},
+		ClientID:     "an-id",
+		ClientSecret: "a-secret",
+		RedirectURL:  "https://example.com/auth/google/callback",
+	}
+
+	var sent string
+	handler := sessions.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s := session.From(r.Context())
+		if r.URL.Path == "/auth/google" {
+			// In a handler, where the app redirects the browser to sent.
+			if sent, err = google.Start(s); err != nil {
+				panic(err)
+			}
+			return
+		}
+		id, err := google.Finish(r.Context(), s, r.URL.Query())
+		if err != nil {
+			panic(err)
+		}
+		fmt.Println(id.Provider, id.Subject, id.Email, id.Verified, id.Name)
+	}))
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest("GET", "/auth/google", nil))
+
+	// The provider asks the person, and sends the browser back to the app
+	// with the state it was given and a code.
+	asked, err := url.Parse(sent)
+	if err != nil {
+		panic(err)
+	}
+	back := httptest.NewRequest("GET", "/auth/google/callback?code=a-code&state="+asked.Query().Get("state"), nil)
+	for _, c := range rec.Result().Cookies() {
+		back.AddCookie(c)
+	}
+	handler.ServeHTTP(httptest.NewRecorder(), back)
+	// Output:
+	// google 1234 ann@example.com true Ann
 }

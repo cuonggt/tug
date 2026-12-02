@@ -1432,6 +1432,72 @@ signatures. `Clone` makes a copy, which a site that checks counts turns
 away; `Synced`, `Unverified`, `Alg` and `Origin` make the others a test
 needs.
 
+### Logging in with another site
+
+```go
+google := &auth.Social{
+	Provider:     auth.Google, // auth.GitHub, or a Provider of the app's own
+	ClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
+	ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+	RedirectURL:  "https://example.com/auth/google/callback",
+}
+
+// Sending the browser to Google, with a state and a verifier kept in the session...
+sent, err := google.Start(s) // c.Redirect(sent)
+
+// ...and, from the callback it comes back to, who Google says that was.
+id, err := google.Finish(ctx, s, c.Request.URL.Query())
+```
+
+- **The code, never the token in the browser:** the flow is OAuth 2.0's
+  authorization code with PKCE. `Start` keeps a state and a code verifier
+  in the session and sends the browser off with the verifier's SHA-256, so
+  a code taken on its way back is no use without the session that asked
+  for it, and the app swaps the code for a token from its own server, with
+  its secret.
+- **A state answered once:** `Finish` takes the state the session kept and
+  forgets it, whatever comes of the callback, and checks it against the one
+  the provider sent back, in constant time. A code that arrives twice fails
+  the second time, a state that isn't this session's fails, and so does one
+  older than `Lifetime`, ten minutes by default, since the person reads the
+  provider's page in between. `auth.Login` forgets a login that was started
+  and never finished.
+- **The subject, not the email:** an `Identity` is the provider's own
+  `Subject` for the person, which outlives a change of their email or their
+  username, and is what the app keeps and finds them by. `Email` is the
+  address the provider has, which can be empty, and `Verified` whether the
+  provider says it has been verified.
+- **An id_token read, not verified:** a provider with OpenID Connect sends
+  the identity in an `id_token` the token endpoint answers with. tug reads
+  its claims and never checks its signature, which would say nothing the
+  exchange hasn't: the token came straight from the provider's own endpoint,
+  over TLS, to a client that sent its secret, and OpenID Connect asks for no
+  verification of one had that way. tug reads the claims of a token had no
+  other way, so no app of tug's parses a JWS or fetches a provider's keys.
+- **A person who said no** is `auth.ErrDenied`: they pressed cancel on the
+  provider's page, or kept back what the app asked for. Nothing went wrong,
+  so an app logs nothing and shows no failure. Any other refusal is an
+  error, naming what the provider said, for the log.
+- **A provider of the app's own** is a `Provider`: its `Name`, its
+  `AuthURL` and `TokenURL`, its `Scopes`, and `UserURL`, its own endpoint
+  for who a token belongs to. `Read` reads whatever it answers — the
+  `id_token`'s claims when it sent one, and the bodies of its endpoints,
+  which the `Get` it is given fetches with the token. Nil reads OpenID
+  Connect's claims. `auth.Google` is written that way, and `auth.GitHub`
+  with a `Read` of its own, which asks for the addresses GitHub keeps apart
+  from the account, an account's own being empty for one the person keeps
+  private.
+
+What an app does with an identity is its own, and two rules are worth
+keeping. An account made from an identity is made only for an email the
+provider calls verified, since an app that takes a provider's word about an
+unverified address hands out accounts to whoever typed it there. And an
+identity whose email has an account already neither logs in nor links to it
+by itself: the person logs in the way that account was made and links the
+provider from their settings, since a provider's word about an address its
+owner never showed this app is no way into the account that was made with
+it.
+
 ### Throttle
 
 ```go
@@ -1845,4 +1911,7 @@ logs in with them from a `passkeytest.Authenticator`, as a phone would.
 - **Where a browser is**, as a place: the security page says the
   address it logged in from, and a place takes a database of where
   addresses are, such as MaxMind's.
-- **Logging in with another site**, such as GitHub or Google.
+- **Logging in with another site**, such as GitHub or Google, in the
+  starter's own pages: package `auth` has the flow, as
+  [Social](#logging-in-with-another-site), and the starter has no buttons
+  for it yet.
