@@ -21,7 +21,7 @@ như các bài kiểm thử của nó.
    nonce của nó, props được tính sau, props dùng chung, chuyển hướng, tải
    xuống và sự kiện trên một trang, trang lỗi, Vite và DevTools của
    Inertia.
-4. [Render phía máy chủ](../ssr.md): trang được render trên máy chủ cho
+4. [Render phía máy chủ](ssr.md): trang được render trên máy chủ cho
    lượt truy cập đầu, bởi Node chạy cạnh ứng dụng, và gói `ssr`.
 5. [Form và session](../forms.md): kiểm tra hợp lệ, quy tắc riêng của ứng
    dụng, form kiểm tra từng trường ngay khi người dùng rời khỏi nó, thông

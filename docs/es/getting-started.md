@@ -90,7 +90,7 @@ datos: SQLite, salvo que se le indique otra.
 Para páginas renderizadas en el servidor, para los buscadores y para que
 las páginas se vean antes de que se ejecuten sus scripts, añade `-ssr` a
 cualquiera de los dos comandos: Node las renderiza, junto a la aplicación.
-[Renderizado en el servidor](../ssr.md) explica el resto.
+[Renderizado en el servidor](ssr.md) explica el resto.
 
 El frontend es React o, con `-vue` o `-svelte`, Vue o Svelte: la misma
 aplicación, con el mismo código Go, y sus páginas como componentes `.vue` o

@@ -46,7 +46,7 @@ func newApp(cfg tug.Config, build fs.FS, keys [][]byte) (*tug.App, error) {
 - `Funcs` 是模板中可用的函数，例如 `vite` 和 `viteReactRefresh`。
 - `Version` 标识前端的构建（见[新的前端构建](#新的前端构建)）。
 - `EncryptHistory` 见[历史记录加密](#历史记录加密)。
-- `SSR` 设置之后，首次访问会在服务端渲染：见[服务端渲染](../ssr.md)。
+- `SSR` 设置之后，首次访问会在服务端渲染：见[服务端渲染](ssr.md)。
 - `Title` 在首次访问的 HTML 中用 Go 写出页面的标题，写法与客户端在浏览器中用 `title` 回调写出它的方式相同：见[页面的 head](#页面的-head)。
 
 设置了 `Config.Inertia` 时，`c.Inertia` 和 `Page.Render` 就用它渲染，每个请求也都会经过它的中间件，这个中间件位于 App 自己的中间件里面。`Config.Session` 在重定向之后把 flash 数据和验证错误带到页面（见[表单与会话](../forms.md)）。根模板 `app.html`：
@@ -68,7 +68,7 @@ func newApp(cfg tug.Config, build fs.FS, keys [][]byte) (*tug.App, error) {
 </html>
 ```
 
-`{{ .Inertia }}` 放在 body 中：它就是页面对象，放在 `<script data-page="app" type="application/json">` 中，以及应用挂载到的那个 `<div id="app">`。encoding/json 会转义 `<`、`>` 和 `&`，所以任何 prop 都无法提前关闭这个 script 元素。`.Page` 是正在渲染的那个 `*inertia.Page`；这里 `vite` 会把它的组件的脚本和应用的脚本一起加载，所以首次访问会一次取回两者。放在 head 中的 `{{ .InertiaHead }}` 含有页面的处理函数交给它的 head，它的 `<title>` 在最前面，位于模板自己的标题之前，后者是为没有标题的页面准备的（见[页面的 head](#页面的-head)）。使用服务端渲染时，`<div id="app">` 中含有页面的 HTML，`{{ .InertiaHead }}` 中还含有页面 `<Head>` 的标签：见[服务端渲染](../ssr.md)。
+`{{ .Inertia }}` 放在 body 中：它就是页面对象，放在 `<script data-page="app" type="application/json">` 中，以及应用挂载到的那个 `<div id="app">`。encoding/json 会转义 `<`、`>` 和 `&`，所以任何 prop 都无法提前关闭这个 script 元素。`.Page` 是正在渲染的那个 `*inertia.Page`；这里 `vite` 会把它的组件的脚本和应用的脚本一起加载，所以首次访问会一次取回两者。放在 head 中的 `{{ .InertiaHead }}` 含有页面的处理函数交给它的 head，它的 `<title>` 在最前面，位于模板自己的标题之前，后者是为没有标题的页面准备的（见[页面的 head](#页面的-head)）。使用服务端渲染时，`<div id="app">` 中含有页面的 HTML，`{{ .InertiaHead }}` 中还含有页面 `<Head>` 的标签：见[服务端渲染](ssr.md)。
 
 `.Locale` 是页面所用的语言，也就是请求的语言（见[多语言](../languages.md#the-requests-language)），供页面外围的文档声明：浏览器按它断词、按它检查拼写，并用它朗读页面。页面自己的文字也是用这种语言显示的，因为 tug 用的是同一种语言。没有自己的语言时，比如应用没有语言文件时，它是 `en`。`.Dir` 是这种语言的书写方向，`rtl` 或 `ltr`，取自 `lang.Dir`，由文档在语言旁边一并声明：页面的布局会随它而变（见[语言的书写方向](../languages.md#a-languages-direction)）。
 
@@ -482,7 +482,7 @@ func pageTitle(title string) string {
 - **标题按客户端的写法写出：** 客户端通过它的 `title` 回调写出标题，就像它写出 `<Head title>` 那样。首次访问的 HTML 中还没有任何脚本运行过，它的标题由 `inertia.Config.Title` 写出，脚手架的 `pageTitle` 用同样的方式写出它，即 `Hello, tug · blog`；让两者保持一致是应用自己的事。
 - **Svelte 的标题来自 `Head.svelte`：** Svelte 自己设置文档的标题，就放在那里的第一个 `<title>` 中；而访问离开这个页面时，它的适配器会把来自服务端的标题撤掉，连文档的标题一起撤掉。所以 Svelte 脚手架的 `serverHead` 是一个把标题排除在外的函数，页面（包括首页）的标题来自 `Head.svelte`，首次访问的 HTML 中则由 `pageTitle` 写出它。
 - **页面自己的 head：** `head` 不是共享 prop，而共享 prop 会被瞬时访问带到下一个页面。页面自己名为 `head` 的 prop 优先，此时它的 HTML 中不含 tug 写出的任何内容。局部重新加载不索要它时就会略去它，因为重新加载同一个页面时，客户端会保留 head，并在访问去到另一个 URL 以及返回时同步它。错误页面拿到的是中间件给它的 head，而不是它的处理函数给那个本打算渲染的页面的 head。
-- **使用 SSR 时：** 在服务端渲染的页面，它的 head 中已经有这些元素了，是客户端的代码放进去的，所以 tug 不再写出任何内容；SSR 没有渲染的页面则拿到 tug 写出的内容（见[服务端渲染](../ssr.md)）。
+- **使用 SSR 时：** 在服务端渲染的页面，它的 head 中已经有这些元素了，是客户端的代码放进去的，所以 tug 不再写出任何内容；SSR 没有渲染的页面则拿到 tug 写出的内容（见[服务端渲染](ssr.md)）。
 
 ```go
 // siteHead 给每个页面提供站点的卡片，页面自己的卡片会替换它。

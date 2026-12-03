@@ -22,7 +22,7 @@ sus pruebas.
    raíz y su nonce, las props que se calculan más tarde, las props
    compartidas, las redirecciones, las descargas y los eventos en una
    página, las páginas de error, Vite y las DevTools de Inertia.
-4. [Renderizado en el servidor](../ssr.md): páginas renderizadas en el
+4. [Renderizado en el servidor](ssr.md): páginas renderizadas en el
    servidor para una primera visita, por Node junto a la aplicación, y el
    paquete `ssr`.
 5. [Formularios y sesiones](../forms.md): la validación, reglas propias de

@@ -58,7 +58,7 @@ desarrollo: consulta [Vite](#vite). `inertia.Config` tiene seis campos:
 - `EncryptHistory` está en
   [Cifrado del historial](#cifrado-del-historial).
 - `SSR` renderiza las primeras visitas en el servidor, cuando está
-  definido: [ssr.md](../ssr.md).
+  definido: [ssr.md](ssr.md).
 - `Title` dice el título de una página desde Go en el HTML de una primera
   visita, como lo dice en el navegador el callback `title` del cliente:
   [El head de una página](#el-head-de-una-página).
@@ -98,7 +98,7 @@ del de la propia plantilla, que es para una página que no tiene ninguno
 ([El head de una página](#el-head-de-una-página)). Con el renderizado en
 el servidor, el `<div id="app">` lleva dentro el HTML de la página, y
 `{{ .InertiaHead }}`, también las etiquetas de su `<Head>`:
-[ssr.md](../ssr.md).
+[ssr.md](ssr.md).
 
 `.Locale` es el idioma en el que está la página, el de la petición
 ([languages.md](../languages.md#the-requests-language)), para que lo diga
@@ -830,7 +830,7 @@ func pageTitle(title string) string {
 - **Con SSR:** una página renderizada en el servidor ya tiene el head en
   el suyo, puesto allí por el código del cliente, así que tug no escribe
   ninguno; una que SSR no renderizó recibe el de tug
-  ([ssr.md](../ssr.md)).
+  ([ssr.md](ssr.md)).
 
 ```go
 // siteHead da a cada página la tarjeta del sitio, a la que gana la propia.

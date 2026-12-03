@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 tug is a Go web framework for apps whose frontend is Inertia.js v3: Go
 handlers render React, Vue or Svelte pages with props, with no API in
 between. It is built in milestones, and `docs/roadmap.md` has the plan,
-the decisions behind it and where it stands: M1 to M79 are done, which is
+the decisions behind it and where it stands: M1 to M80 are done, which is
 the HTTP core, Inertia pages with Vite, forms and validation, the rest of
 the v3 protocol, the CLI, v0.1.0 (the auth starter and the guide), the
 auth starter made whole (v0.2.0): email verification, remember me,
@@ -284,7 +284,9 @@ and confirm pages, an `identities` table of the accounts a user logs in
 with somewhere else, found by the provider's own subject, an account made
 verified with no password for a verified email that has none, an email
 that has one refused, and the linking and unlinking a security page
-needs, each told of.
+needs, each told of, and SSR, in four languages (no release): the
+guide's Server-side rendering page in the same four, which their index,
+Getting started and Pages link to.
 `README.md` is the front door, and `docs/` the guide, a page per part of
 tug. Change them with the behaviour. The website is the guide made into
 pages by `site/`, which GitHub Pages serves, in English and in Spanish,

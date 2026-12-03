@@ -59,7 +59,7 @@ func newApp(cfg tug.Config, build fs.FS, keys [][]byte) (*tug.App, error) {
 - `EncryptHistory` được trình bày trong
   [Mã hóa lịch sử](#mã-hóa-lịch-sử).
 - `SSR` render các lượt truy cập đầu trên máy chủ, khi nó được đặt:
-  [ssr.md](../ssr.md).
+  [ssr.md](ssr.md).
 - `Title` nói tiêu đề của một trang từ Go trong HTML của lượt truy cập
   đầu, như callback `title` của client nói nó trong trình duyệt:
   [Phần head của một trang](#phần-head-của-một-trang).
@@ -99,7 +99,7 @@ handler của trang đã trao cho nó, với `<title>` của nó trước, đứ
 riêng ([Phần head của một trang](#phần-head-của-một-trang)). Với render
 phía máy chủ, `<div id="app">` có HTML của trang ở trong đó, và
 `{{ .InertiaHead }}` cũng có các thẻ `<Head>` của trang:
-[ssr.md](../ssr.md).
+[ssr.md](ssr.md).
 
 `.Locale` là ngôn ngữ của trang, ngôn ngữ của request
 ([languages.md](../languages.md#the-requests-language)), để tài liệu bao
@@ -829,7 +829,7 @@ func pageTitle(title string) string {
 - **Với SSR:** một trang được render trên máy chủ đã có phần head trong
   head của chính nó, do mã của client đặt vào đó, nên tug không viết gì;
   còn một trang mà SSR không render thì nhận phần head của tug
-  ([ssr.md](../ssr.md)).
+  ([ssr.md](ssr.md)).
 
 ```go
 // siteHead trao thẻ của trang web cho mọi trang, thứ mà trang tự thay thế.

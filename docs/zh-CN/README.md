@@ -7,7 +7,7 @@ tug 是一个 Web 框架，面向前端使用 [Inertia.js](https://inertiajs.com
 1. [快速上手](getting-started.md)：安装 tug，创建并运行应用，再添加一个页面和一个表单。
 2. [路由与处理函数](routing.md)：App、路由、绝对链接与签名链接、路由组、中间件（其中包括安全响应头）、响应了请求的路由、代理之后的客户端地址、`Ctx`、文件、下载、流与事件、请求绑定，以及错误。
 3. [页面](pages.md)：Inertia 页面及其 props、根模板及其 nonce、延后计算的 props、共享 props、重定向、页面上的下载与事件、错误页面、Vite，以及 Inertia 的 DevTools。
-4. [服务端渲染](../ssr.md)：首次访问时，由应用旁边的 Node 在服务端渲染页面，以及 `ssr` 包。
+4. [服务端渲染](ssr.md)：首次访问时，由应用旁边的 Node 在服务端渲染页面，以及 `ssr` 包。
 5. [表单与会话](../forms.md)：验证、应用自己的规则、离开字段时就检查该字段的表单、flash 消息、放在 cookie 里或保存在服务端的会话，以及 CSRF。
 6. [多语言](../languages.md)：用请求的语言显示 tug 和应用的文字，每种语言一个文件；`lang` 包，以及 `tug lang`。
 7. [文件](../files.md)：上传的文件，按大小和实际类型检查，用 `storage` 包保存在应用的磁盘或 S3 上，以及指向它们的公开链接或签名链接。

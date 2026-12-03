@@ -88,7 +88,7 @@ Một bảng riêng của ứng dụng là một migration,
 Để các trang được render trên máy chủ, cho công cụ tìm kiếm và để trang
 hiện ra trước khi script của nó chạy, hãy thêm `-ssr`, vào lệnh nào cũng
 được: Node, chạy cạnh ứng dụng, sẽ render các trang đó. Xem thêm trong
-[Render phía máy chủ](../ssr.md).
+[Render phía máy chủ](ssr.md).
 
 Frontend là React, hoặc Vue hay Svelte với `-vue` hay `-svelte`: vẫn là
 ứng dụng đó, với cùng mã Go, chỉ khác ở chỗ các trang là component `.vue`

@@ -86,7 +86,7 @@ to 3.11.0, November 2026), written against
 | M77 | The benchmarks, again      | done   |
 | M78 | A request's cost, watched  | done   |
 | M79 | Social login               | done   |
-| M80 | SSR, in four languages     | later  |
+| M80 | SSR, in four languages     | done   |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -8279,7 +8279,7 @@ Choices made on the way:
 - **Released as v1.10.0:** `Social`, `Provider` and `Identity` are
   added, nothing changes, so gorelease's job reports a minor.
 
-## M80 · SSR, in four languages — later
+## M80 · SSR, in four languages — done
 
 The website is in English, Spanish, Japanese, Vietnamese and Simplified
 Chinese, and in the four, the guide is its index, Getting started,
@@ -8293,40 +8293,60 @@ published from main.
 - **The page, in each language:** `docs/es/ssr.md`, `docs/ja/ssr.md`,
   `docs/vi/ssr.md` and `docs/zh-CN/ssr.md`, each starting with the
   comment that says which English it was made from, `<!-- translated
-  from docs/ssr.md at ... -->`: its prose, its nine headings, and the
-  eight comments in its code in the language, package `ssr`'s two
-  structs' fields among them; its seven blocks of code, with their
-  names, paths, commands and output as they are, the
+  from docs/ssr.md at 2767eb62b806 -->`: its prose, its nine headings,
+  and the eight comments in its code in the language, package `ssr`'s
+  two structs' seven fields among them; its seven blocks of code, with
+  their names, paths, commands and output as they are, the
   `// resources/js/ssr.tsx` and `// main.go` that say which file a block
   is, and the WARN line with Inertia's hint in it, which is what an app
-  logs.
+  logs. Spanish and Vietnamese wrap their prose as the English wraps
+  its, 254 and 250 lines to its 231; Japanese and Chinese write a
+  paragraph a line, 131 each.
 - **Each language's words, as its pages have them:** the terms the
   index, Getting started, Routing and Pages use, a first visit, the page
   object, a prop, the root template, the dev server, a page's head and
   the nonce a script carries, the same in the new page, so a reader
   meets one word for one thing; and a word each for what they hadn't
-  needed, hydrating the HTML the server rendered, the SSR build Vite
-  makes, the gateway, a renderer, streaming, and the workers a `cluster`
-  forks, for the pages after it to keep.
+  needed: hydrating is hidratar, ハイドレート and 水合, and `hydrate` in
+  Vietnamese; the SSR build la compilación de SSR, SSR のビルド, bản
+  build SSR and SSR 构建产物; a renderer un renderizador, レンダラー,
+  bủ render and 渲染器; streaming el streaming, ストリーミング, stream
+  and 流式发送, each on the word its Routing has for `c.Stream`'s; and
+  the workers a `cluster` forks the English word but for Japanese's
+  ワーカー, as their queue's workers are, with the primary el primario,
+  プライマリ, tiến trình chính and 主进程. The gateway is la pasarela,
+  ゲートウェイ and 网关, where Vietnamese says `Gateway`, the type's
+  own name, rather than a `cổng vào` that says less. Spanish and
+  Vietnamese keep handler for a Go handler alone and say los
+  manejadores de eventos and các hàm xử lý sự kiện for the browser's,
+  as Chinese says effect 和事件处理程序 for the same reason.
 - **Its two links, where they lead on GitHub:** to Pages, which is
   translated, so the language's own `pages.md`, at A page's head by the
-  heading as that page has it; and to Deployment, which isn't, so the
-  English `../deployment.md#security-headers`, by its English heading.
+  heading as that page has it, `#el-head-de-una-página`,
+  `#ヘージの-head`, `#phần-head-của-một-trang` and `#页面的-head`; and
+  to Deployment, which isn't, so the English
+  `../deployment.md#security-headers`, by its English heading, its text
+  in the language, which is Vietnamese's first name for that heading,
+  Header bảo mật, for its Deployment to keep.
 - **The links into it, in each language:** five, none of them to a
   heading — the index's fourth part, Getting started's, and Pages'
-  three — which go to the English now, `../ssr.md`, and then to the
-  language's own page, `ssr.md`. The English pages' seven, shown in a
-  language, go on to the English, as M75 had the site do, so the site
-  needs no change.
+  three — which went to the English, `../ssr.md`, now to the language's
+  own page, `ssr.md`. The English pages' seven, shown in a language, go
+  on to the English, as M75 had the site do, so the site needed no
+  change.
 - **Tests:** the site's check, each link and heading of the four, their
   links to what isn't translated and to the English of what is, and
   every translation current, with no problem and no note; and each page
   compared with the English, section by section, by a script: its
-  headings, its code line by line but for the comments, and each
-  section's inline code, links, paragraphs, list items and table rows;
-  and sections of each read against the English.
+  headings and their levels, its code line by line with the comments
+  masked and the log line character for character, and each section's
+  inline code, links, paragraphs, list items, table rows and bold
+  lead-ins, which found nothing left out; and sections of each read
+  against the English, the opening's hydrating, the head with both its
+  links, and streaming and the workers a `cluster` forks, which found
+  nothing wrong.
 
-Choices, to settle before any code:
+Choices made on the way:
 
 - **SSR next:** the part a reader comes to after Pages, as M76 left the
   parts after it to follow, a page a milestone; it's the shortest of
@@ -8340,10 +8360,15 @@ Choices, to settle before any code:
   Server-side rendering, in any language, so each heading is the
   language's own words, with none left in English for an anchor's sake,
   as Pages kept `Props`, `Vite` and `DevTools`; `ssr` stays the
-  package's name in Package ssr.
+  package's name in Package ssr, which all four write without
+  backticks, as the English heading has none.
 - **A translation links to a translation:** once the page is translated,
   each of the five links to the English `../ssr.md` is one the site's
   check refuses, so each goes to the language's own.
+- **Nothing of the English left waiting:** its prose is all within the
+  file's width, the four long lines code and output, so it needed none
+  of the rewrapping M76 left parked on Pages, which would change the
+  blob every translation names.
 - **No release:** the guide is published from main, so the pages are on
   the website once pushed.
 
