@@ -233,6 +233,27 @@ files to take from an app made by that release, which `tug upgrade` now
 does; what they say of tug's API, and of migrations, is still for the
 app to do.
 
+### v1.10.0
+
+`go get github.com/cuonggt/tug@v1.10.0`, and the CLI at v1.10.0, then
+`tug upgrade`, for logging in with an account somewhere else:
+`auth.Social`, OAuth 2.0's authorization code flow with PKCE, whose
+`Start` sends the browser to the provider and whose `Finish` says who
+came back, an `Identity` kept by the provider's own subject and never by
+its email, with `Google` and `GitHub` written and an app's own provider a
+`Provider` of its own
+([Accounts](auth.md#logging-in-with-another-site)). In the auth starter
+it's `social.go`: a button on the login, register and confirm pages, the
+accounts a user has elsewhere listed, linked and unlinked on the security
+page, each change told of, and the `identities` table that keeps them,
+whose migration `tug upgrade` writes for the app to run as it next starts
+([Accounts](auth.md#logging-in-with-google-or-github)).
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `GITHUB_`'s, set a
+provider up; an app that sets neither offers none, and every route of it
+is a 404. An account with a provider linked can remove its password, as
+one with a passkey could. Nothing an app calls changed since v1.9.2, and
+the plain starter is as it was.
+
 ### v1.9.2
 
 `go get github.com/cuonggt/tug@v1.9.2`, then `tug upgrade`, for the auth
