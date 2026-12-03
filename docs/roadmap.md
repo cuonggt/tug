@@ -86,6 +86,7 @@ to 3.11.0, November 2026), written against
 | M77 | The benchmarks, again      | done   |
 | M78 | A request's cost, watched  | done   |
 | M79 | Social login               | done   |
+| M80 | SSR, in four languages     | later  |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -8277,6 +8278,74 @@ Choices made on the way:
   `Identity.Picture` is there for an app that wants one.
 - **Released as v1.10.0:** `Social`, `Provider` and `Identity` are
   added, nothing changes, so gorelease's job reports a minor.
+
+## M80 · SSR, in four languages — later
+
+The website is in English, Spanish, Japanese, Vietnamese and Simplified
+Chinese, and in the four, the guide is its index, Getting started,
+Routing and handlers, and Pages: the next page a reader opens,
+Server-side rendering, is the English, and every page after it. M80
+translates it into the four, the guide's fourth part, as Pages was: the
+page whole, its words in the language and its code as it is. Nothing of
+tug's code or the starters changes, so there's no release: the guide is
+published from main.
+
+- **The page, in each language:** `docs/es/ssr.md`, `docs/ja/ssr.md`,
+  `docs/vi/ssr.md` and `docs/zh-CN/ssr.md`, each starting with the
+  comment that says which English it was made from, `<!-- translated
+  from docs/ssr.md at ... -->`: its prose, its nine headings, and the
+  eight comments in its code in the language, package `ssr`'s two
+  structs' fields among them; its seven blocks of code, with their
+  names, paths, commands and output as they are, the
+  `// resources/js/ssr.tsx` and `// main.go` that say which file a block
+  is, and the WARN line with Inertia's hint in it, which is what an app
+  logs.
+- **Each language's words, as its pages have them:** the terms the
+  index, Getting started, Routing and Pages use, a first visit, the page
+  object, a prop, the root template, the dev server, a page's head and
+  the nonce a script carries, the same in the new page, so a reader
+  meets one word for one thing; and a word each for what they hadn't
+  needed, hydrating the HTML the server rendered, the SSR build Vite
+  makes, the gateway, a renderer, streaming, and the workers a `cluster`
+  forks, for the pages after it to keep.
+- **Its two links, where they lead on GitHub:** to Pages, which is
+  translated, so the language's own `pages.md`, at A page's head by the
+  heading as that page has it; and to Deployment, which isn't, so the
+  English `../deployment.md#security-headers`, by its English heading.
+- **The links into it, in each language:** five, none of them to a
+  heading — the index's fourth part, Getting started's, and Pages'
+  three — which go to the English now, `../ssr.md`, and then to the
+  language's own page, `ssr.md`. The English pages' seven, shown in a
+  language, go on to the English, as M75 had the site do, so the site
+  needs no change.
+- **Tests:** the site's check, each link and heading of the four, their
+  links to what isn't translated and to the English of what is, and
+  every translation current, with no problem and no note; and each page
+  compared with the English, section by section, by a script: its
+  headings, its code line by line but for the comments, and each
+  section's inline code, links, paragraphs, list items and table rows;
+  and sections of each read against the English.
+
+Choices, to settle before any code:
+
+- **SSR next:** the part a reader comes to after Pages, as M76 left the
+  parts after it to follow, a page a milestone; it's the shortest of
+  them, a fifth of Pages, and the part before Forms and sessions, which
+  every app needs.
+- **As Pages was:** the page whole, its code as it is and its comments
+  in the language, its headings translated; a language an agent, each
+  with the same brief, and the same checks after, as M75's and M76's
+  found nothing left out that way.
+- **Its headings' anchors are its own:** no page links to a heading of
+  Server-side rendering, in any language, so each heading is the
+  language's own words, with none left in English for an anchor's sake,
+  as Pages kept `Props`, `Vite` and `DevTools`; `ssr` stays the
+  package's name in Package ssr.
+- **A translation links to a translation:** once the page is translated,
+  each of the five links to the English `../ssr.md` is one the site's
+  check refuses, so each goes to the language's own.
+- **No release:** the guide is published from main, so the pages are on
+  the website once pushed.
 
 ## Decisions
 
