@@ -406,6 +406,112 @@ queue.Handle(q, "newsletter", a.sendNewsletter, queue.Rate(perSecond))
   `AtOnce(1)` runs one job at a time whatever the value, where
   `OneAtATime` runs one of each value.
 
+## Chains and batches
+
+A kind's jobs run on their own, in no order. Two things don't fit that: a
+job that must wait for another to finish, and a set of jobs whose end is
+itself something to act on. Both are made of steps, `kind.Step(v)`, one
+job of a kind with the value it would be pushed with, which isn't pushed
+until its turn comes.
+
+### A chain
+
+`queue.NewChain` runs its steps in order:
+
+```go
+err := queue.NewChain(
+	unpack.Step(Unpack{Upload: u.ID}),
+	resize.Step(Resize{Upload: u.ID}),
+	notify.Step(Notify{User: u.ID}),
+).Catch(sweep.Step(Sweep{Upload: u.ID})).Push(ctx)
+```
+
+- Only the first step is on the queue. Each one after it is pushed as the
+  one before it is done, in the same step as that one's `Done`, so nothing
+  between the two can lose the chain: a chain of a hundred steps is a
+  hundred pushes over its life, and never a hundred jobs waiting.
+- Each step is a job of its own kind, with that kind's attempts, timeout,
+  limits and `OnFail`. A step that fails is tried again as any job is; one
+  that fails *for good* drops the steps after it, and runs the chain's
+  `Catch`, if it has one.
+- The steps carry what the push carried, so a request ID follows the
+  whole chain: see [What a job carries](#what-a-job-carries).
+- `PushAt(ctx, at)` starts the chain later, and `In(tx)` pushes its first
+  step in a transaction of the app's, as a kind's `In` does. It needs a
+  `queue.ChainStore`.
+
+### A batch
+
+`queue.NewBatch` pushes a set of jobs and gives back an ID to find them
+by:
+
+```go
+steps := make([]queue.Step, 0, len(readers))
+for _, r := range readers {
+	steps = append(steps, newsletter.Step(Newsletter{User: r.ID}))
+}
+id, err := queue.NewBatch(steps...).
+	Name("the November newsletter").
+	Then(report.Step(Report{Sent: len(steps)})).
+	Catch(tell.Step(Tell{What: "the newsletter"})).
+	Push(ctx)
+```
+
+- Its jobs run as workers come free, in no order, each under its own
+  kind's limits: a batch of ten thousand mails of a kind with `Rate` goes
+  at that rate. A batch says what its jobs belong to, not how fast they
+  run.
+- Each job counts off the batch as it's done or fails for good — a job
+  being tried again hasn't counted yet — and the last of them ends the
+  batch. Of the workers that end its last jobs at once, one is given the
+  batch, so the callbacks run once.
+- `Then` runs when every job is done and none failed; `Catch` when the
+  batch ends with a job that failed, however many did; and `Finally`
+  either way. `Finally` is pushed beside the `Then` or the `Catch`, so the
+  two may run at once: a step that must follow them is a chain of its own.
+- A job that fails for good cancels the jobs of the batch that wait,
+  unless `KeepGoing()` says to run them anyway. Either way the batch ends
+  in its `Catch`.
+- The callbacks are steps, not functions: a batch can end days later, on
+  another instance, after a deploy, so there's nowhere for a closure to
+  run. A callback is an ordinary job of a kind the app already has, and
+  fails and is listed like any other.
+- It needs a `queue.BatchStore`.
+
+### Where a batch stands
+
+```go
+// nil for a batch that was never pushed, or has been pruned
+b, err := q.FindBatch(ctx, id)
+...
+b.Total, b.Pending, b.Failed // how many there were, are left, failed
+b.Ended(), b.Cancelled       // whether it's over, and whether it was stopped
+
+stopped, err := q.CancelBatch(ctx, id)
+```
+
+`CancelBatch` drops the jobs of the batch that wait and runs no `Then`.
+The jobs a worker holds run to the end, as a claim can't be taken back,
+and the batch's `Finally` is pushed once the last of them has. In the
+starters, the `jobs` command says where the batches stand, and stops one:
+
+```
+./blog jobs batches          # the batches still running
+./blog jobs batch 7          # where one stands
+./blog jobs cancel 7         # stop it
+```
+
+A batch is kept for a day after it ends, which `prune-batches` deletes it
+after.
+
+### What a chain and a batch refuse
+
+A step of a `Unique` kind panics, in a chain or a batch: a push that does
+nothing, because a job of that value waits already, would leave the chain
+with nothing to run and nothing to wait for, and the batch waiting for a
+job that was never pushed. A kind with `AtOnce` or `Rate` is fine, and is
+how a batch's jobs are kept to a limit.
+
 ## Running the jobs
 
 `q.Run(ctx)` runs jobs as they come due, `Workers` at a time. A job pushed
@@ -959,8 +1065,5 @@ anywhere that reaches the database.
 - **A page for the jobs that failed**: the auth starter has a command,
   `./blog jobs`, as a page needs someone who may see every user's jobs, and
   the starter's users are users.
-- **Chains and batches**, as Laravel's `Bus` has: a job that pushes the
-  next as it's done is a chain, and a batch needs a table of its own,
-  with nothing yet asking for one.
 - **A limit for each value**, as a rate for each user: a kind's `Rate`
   tries its limiter by the kind's name.

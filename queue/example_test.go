@@ -61,3 +61,62 @@ func ExampleCron() {
 	// Tue 1 Dec 09:30
 	// Wed 2 Dec 09:30
 }
+
+// NewChain runs its steps in order: each is pushed as the one before it is
+// done, so only one of them is on the queue at a time, and a step that
+// fails for good drops the steps after it and runs the chain's Catch.
+func ExampleNewChain() {
+	q := queue.New(queue.Config{Store: &queuetest.Memory{}})
+	unpack := queue.Handle(q, "unpack", func(_ context.Context, upload int) error {
+		fmt.Println("unpacking", upload)
+		return nil
+	})
+	notify := queue.Handle(q, "notify", func(_ context.Context, upload int) error {
+		fmt.Println("telling the owner of", upload)
+		return nil
+	})
+
+	ctx := context.Background()
+	chain := queue.NewChain(unpack.Step(7), notify.Step(7))
+	if err := chain.Push(ctx); err != nil {
+		panic(err)
+	}
+	if err := q.Drain(ctx); err != nil {
+		panic(err)
+	}
+	// Output:
+	// unpacking 7
+	// telling the owner of 7
+}
+
+// NewBatch pushes a set of jobs, which run in no order, and whose last one
+// ends the batch and runs its Then. FindBatch says where one stands, by
+// the BatchID the push gives back.
+func ExampleNewBatch() {
+	q := queue.New(queue.Config{Store: &queuetest.Memory{}})
+	mail := queue.Handle(q, "newsletter", func(context.Context, int) error { return nil })
+	report := queue.Handle(q, "report", func(_ context.Context, sent int) error {
+		fmt.Println("sent", sent)
+		return nil
+	})
+
+	ctx := context.Background()
+	id, err := queue.NewBatch(mail.Step(1), mail.Step(2), mail.Step(3)).
+		Name("the November newsletter").
+		Then(report.Step(3)).
+		Push(ctx)
+	if err != nil {
+		panic(err)
+	}
+	if err := q.Drain(ctx); err != nil {
+		panic(err)
+	}
+	b, err := q.FindBatch(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(b.Name, "ended:", b.Ended(), "— failed:", b.Failed)
+	// Output:
+	// sent 3
+	// the November newsletter ended: true — failed: 0
+}

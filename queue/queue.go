@@ -310,10 +310,14 @@ func (q *Queue) run(ctx context.Context, j *Job) error {
 	defer cancel()
 	switch {
 	case err == nil:
-		if err := q.store.Done(sctx, j); err != nil {
-			return err
+		// done pushes the next step of j's chain, if it has one, in the
+		// same step as its Done, and counts a batch's job off its batch.
+		ended, doneErr := q.done(sctx, j)
+		if doneErr != nil {
+			return doneErr
 		}
 		q.tell(j, Done, nil, took, waited)
+		q.ended(ctx, ended)
 		return nil
 	case ctx.Err() != nil:
 		j.RunAt, j.Error = q.now(), err.Error()
@@ -326,11 +330,14 @@ func (q *Queue) run(ctx context.Context, j *Job) error {
 	case errors.As(err, new(permanentError)) || j.Attempts >= h.attempts:
 		j.Error, j.FailedAt = err.Error(), q.now()
 		slog.Error("a job failed, and won't run again", about(j, "attempts", j.Attempts, "err", err)...)
-		if failErr := q.store.Fail(sctx, j); failErr != nil {
+		ended, failErr := q.fail(sctx, j)
+		if failErr != nil {
 			return failErr
 		}
 		q.tell(j, Failed, err, took, waited)
 		h.failed(ctx, j, err)
+		q.caught(ctx, j)
+		q.ended(ctx, ended)
 		return nil
 	default:
 		j.RunAt, j.Error = q.now().Add(h.backoff(j.Attempts)), err.Error()

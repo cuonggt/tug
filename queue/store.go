@@ -55,6 +55,19 @@ type Job struct {
 	// back with the job's claims, and with its listing as failed. nil for
 	// nothing carried.
 	Carried map[string]string
+
+	// Next is the rest of the chain this job belongs to, for Chain: the
+	// steps after it that haven't been pushed, and the chain's Catch, as
+	// JSON the queue reads and a ChainStore keeps beside the job and gives
+	// back with its claims. The job that's running carries it, so a chain
+	// is one row at a time. nil for a job that isn't a chain's.
+	Next []byte
+
+	// Batch is the ID of the batch this job belongs to, for Batch, which a
+	// BatchStore keeps beside the job and gives back with its claims: the
+	// batch it's counted off when it's done, or has failed for good. "" for
+	// a job that isn't a batch's.
+	Batch string
 }
 
 // Store keeps a Queue's jobs, from Push until they're done, or kept as
@@ -191,6 +204,71 @@ type HoldBackStore interface {
 	// instance. Like Done, Retry and Fail, it leaves the job alone once a
 	// later claim has taken it.
 	HoldBack(ctx context.Context, j *Job, until time.Time) error
+}
+
+// ChainStore is a Store that also pushes a chain's next job as the one
+// before it is done, for Chain: its pushes keep a job's Next, and Claim
+// gives it back, through the job's retries and a run again, byte for byte
+// as it was pushed, so a column it's kept in is one that keeps the bytes,
+// text rather than Postgres's jsonb, which writes the JSON its own way.
+type ChainStore interface {
+	Store
+
+	// DoneAndPush removes j, which its claim holds, as Done does, and
+	// pushes next, the job after it in j's chain, with next's own ID set:
+	// both or neither, so a chain can't be lost between them. Like Done, it
+	// leaves the job alone, and pushes nothing, once a later claim has
+	// taken it.
+	DoneAndPush(ctx context.Context, j *Job, next *Job) error
+}
+
+// BatchStore is a Store that also keeps batches, for Batch: a set of jobs
+// pushed together, which each count off as they're done or fail for good,
+// and whose last one ends the batch. Its pushes keep a job's Batch, and
+// Claim gives it back, and it keeps a batch's Callbacks byte for byte, as
+// a ChainStore keeps a job's Next.
+type BatchStore interface {
+	Store
+
+	// PushBatch keeps b and pushes its jobs, together or not at all,
+	// setting b's ID and each job's, and each job's Batch to b's ID.
+	PushBatch(ctx context.Context, b *Batch, jobs []*Job) error
+
+	// BatchDone removes j, which its claim holds, as Done does, and counts
+	// it off its batch as having run, both together. It gives back the
+	// batch, with its EndedAt set, when j was the last of it left to run,
+	// and nil when others are: of the workers ending a batch's last jobs
+	// at once, one gets the batch. Like Done, it leaves the job and the
+	// batch alone once a later claim has taken the job, and gives back
+	// nil.
+	BatchDone(ctx context.Context, j *Job) (*Batch, error)
+
+	// BatchFailed keeps j as failed, which its claim holds, as Fail does,
+	// and counts it off its batch as failed, both together; and unless the
+	// batch's KeepGoing says otherwise, deletes the jobs of the batch that
+	// wait, which count off with it, leaving those a claim holds. It gives
+	// back the batch, as BatchDone does, when j was the last of it.
+	BatchFailed(ctx context.Context, j *Job) (*Batch, error)
+
+	// FindBatch is the batch with the ID, or nil for one it hasn't.
+	FindBatch(ctx context.Context, id string) (*Batch, error)
+
+	// Batches returns the batches that haven't ended, the newest first,
+	// for a command of the app's to say where each stands.
+	Batches(ctx context.Context) ([]*Batch, error)
+
+	// CancelBatch marks the batch with the ID cancelled and deletes the
+	// jobs of it that wait, which count off, leaving those a claim holds
+	// to run to the end. It says whether there was a batch to cancel, and
+	// gives back the batch when this call ended it, with its EndedAt set,
+	// where jobs of it a claim held leave it running and a batch that had
+	// ended already is left alone: either way the batch's Finally runs
+	// once, for the one call that ends it.
+	CancelBatch(ctx context.Context, id string) (ended *Batch, found bool, err error)
+
+	// PruneBatches deletes the batches that ended before t, and says how
+	// many it deleted.
+	PruneBatches(ctx context.Context, before time.Time) (int, error)
 }
 
 // FailedStore is a Store that also lists the jobs that failed for good, and

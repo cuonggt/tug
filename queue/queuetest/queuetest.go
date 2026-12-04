@@ -5,6 +5,7 @@ package queuetest
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"maps"
@@ -27,14 +28,20 @@ import (
 // kind's jobs from running more than so many at once, as a
 // queue.AtOnceStore, and from being claimed while held back, as a
 // queue.HoldBackStore, lists the jobs that failed, as a
-// queue.FailedStore, and keeps what a job carried, as a queue.CarryStore.
-// The zero value is an empty Store.
+// queue.FailedStore, keeps what a job carried, as a queue.CarryStore, and
+// pushes a chain's next job as the one before it is done, as a
+// queue.ChainStore, and keeps batches, as a queue.BatchStore. The zero
+// value is an empty Store.
+//
+// Where it needs a time of its own, as for a job's FailedAt or a batch's
+// EndedAt, it takes time.Now, not the time its claims are given.
 type Memory struct {
 	mu        sync.Mutex
 	last      int
 	jobs      []*memoryJob         // in the order they were pushed
 	schedules map[string]time.Time // each schedule's run pushed last
 	held      map[string]time.Time // the kinds held back, until when
+	batches   map[string]*queue.Batch
 }
 
 type memoryJob struct {
@@ -131,6 +138,7 @@ func (m *Memory) push(j *queue.Job) {
 	j.ID = strconv.Itoa(m.last)
 	kept := *j
 	kept.Payload, kept.Carried = bytes.Clone(j.Payload), maps.Clone(j.Carried)
+	kept.Next = bytes.Clone(j.Next)
 	mj := &memoryJob{Job: kept}
 	if j.OneAtATime {
 		mj.alone = j.Key
@@ -181,6 +189,7 @@ func (m *Memory) Claim(_ context.Context, now, until time.Time) (*queue.Job, err
 	next.Key = ""
 	j := next.Job
 	j.Payload, j.Carried = bytes.Clone(next.Payload), maps.Clone(next.Carried)
+	j.Next = bytes.Clone(next.Next)
 	return &j, nil
 }
 
@@ -188,6 +197,20 @@ func (m *Memory) Done(_ context.Context, j *queue.Job) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.jobs = slices.DeleteFunc(m.jobs, func(mj *memoryJob) bool { return mj.claimedBy(j) })
+	return nil
+}
+
+// DoneAndPush removes the job that ran and pushes the next of its chain,
+// both under the one lock, so nothing sees the chain without either.
+func (m *Memory) DoneAndPush(_ context.Context, j, next *queue.Job) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !slices.ContainsFunc(m.jobs, func(mj *memoryJob) bool { return mj.claimedBy(j) }) {
+		// A later claim has the job: this one's chain went on without it.
+		return nil
+	}
+	m.jobs = slices.DeleteFunc(m.jobs, func(mj *memoryJob) bool { return mj.claimedBy(j) })
+	m.push(next)
 	return nil
 }
 
@@ -250,11 +273,164 @@ func (mj *memoryJob) claimedBy(j *queue.Job) bool {
 	return mj.ID == j.ID && mj.Attempts == j.Attempts && !mj.failed
 }
 
+func (m *Memory) PushBatch(_ context.Context, b *queue.Batch, jobs []*queue.Job) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.batches == nil {
+		m.batches = make(map[string]*queue.Batch)
+	}
+	m.last++
+	b.ID = queue.BatchID("b" + strconv.Itoa(m.last))
+	if b.CreatedAt.IsZero() {
+		b.CreatedAt = time.Now()
+	}
+	kept := *b
+	kept.Callbacks = bytes.Clone(b.Callbacks)
+	m.batches[string(b.ID)] = &kept
+	for _, j := range jobs {
+		j.Batch = string(b.ID)
+		m.push(j)
+	}
+	return nil
+}
+
+func (m *Memory) BatchDone(_ context.Context, j *queue.Job) (*queue.Batch, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b := m.batches[j.Batch]
+	if b == nil || !slices.ContainsFunc(m.jobs, func(mj *memoryJob) bool { return mj.claimedBy(j) }) {
+		// No such batch, or a later claim has the job: leave both alone.
+		return nil, nil
+	}
+	m.jobs = slices.DeleteFunc(m.jobs, func(mj *memoryJob) bool { return mj.claimedBy(j) })
+	return m.counted(b, 1, 0), nil
+}
+
+func (m *Memory) BatchFailed(_ context.Context, j *queue.Job) (*queue.Batch, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b := m.batches[j.Batch]
+	if b == nil || !slices.ContainsFunc(m.jobs, func(mj *memoryJob) bool { return mj.claimedBy(j) }) {
+		return nil, nil
+	}
+	at := j.FailedAt
+	if at.IsZero() {
+		at = time.Now()
+	}
+	for _, mj := range m.jobs {
+		if mj.claimedBy(j) {
+			mj.Error, mj.FailedAt, mj.failed, mj.heldUntil = j.Error, at, true, time.Time{}
+		}
+	}
+	off := 1
+	if !b.KeepGoing {
+		off += m.dropWaiting(b)
+	}
+	return m.counted(b, off, 1), nil
+}
+
+// dropWaiting deletes the jobs of b that no claim holds, for a cancel and
+// for a failure that stops the rest, and says how many: a job with a hold
+// on it is left to run to the end, as a claim can't be taken back. m.mu is
+// held.
+func (m *Memory) dropWaiting(b *queue.Batch) int {
+	n := 0
+	m.jobs = slices.DeleteFunc(m.jobs, func(mj *memoryJob) bool {
+		if mj.Batch != string(b.ID) || mj.failed || !mj.heldUntil.IsZero() {
+			return false
+		}
+		n++
+		return true
+	})
+	return n
+}
+
+// counted takes off jobs of b, of which failed failed, and gives b back
+// once nothing of it is left to run, and nil while something is. m.mu is
+// held.
+func (m *Memory) counted(b *queue.Batch, off, failed int) *queue.Batch {
+	if b.Ended() {
+		return nil
+	}
+	b.Pending = max(b.Pending-off, 0)
+	b.Failed += failed
+	if b.Pending > 0 {
+		return nil
+	}
+	b.EndedAt = time.Now()
+	ended := *b
+	ended.Callbacks = bytes.Clone(b.Callbacks)
+	return &ended
+}
+
+func (m *Memory) FindBatch(_ context.Context, id string) (*queue.Batch, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b := m.batches[id]
+	if b == nil {
+		return nil, nil
+	}
+	found := *b
+	found.Callbacks = bytes.Clone(b.Callbacks)
+	return &found, nil
+}
+
+func (m *Memory) Batches(_ context.Context) ([]*queue.Batch, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var running []*queue.Batch
+	for _, b := range m.batches {
+		if !b.Ended() {
+			kept := *b
+			kept.Callbacks = bytes.Clone(b.Callbacks)
+			running = append(running, &kept)
+		}
+	}
+	// The newest first, as a Store's own list is.
+	slices.SortFunc(running, func(a, b *queue.Batch) int {
+		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
+			return c
+		}
+		return cmp.Compare(b.ID, a.ID)
+	})
+	return running, nil
+}
+
+func (m *Memory) CancelBatch(_ context.Context, id string) (*queue.Batch, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b := m.batches[id]
+	if b == nil {
+		return nil, false, nil
+	}
+	if b.Ended() {
+		// Over already: cancelling leaves it as it is, and ends it no
+		// second time.
+		return nil, true, nil
+	}
+	b.Cancelled = true
+	return m.counted(b, m.dropWaiting(b), 0), true, nil
+}
+
+func (m *Memory) PruneBatches(_ context.Context, before time.Time) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for id, b := range m.batches {
+		if b.Ended() && b.EndedAt.Before(before) {
+			delete(m.batches, id)
+			n++
+		}
+	}
+	return n, nil
+}
+
 // TestStore checks that the Stores open returns keep the promises package
 // queue depends on, with a new, empty one for each test, and those of each
 // extra a Store may have when they have it: a ScheduleStore's, a
 // UniqueStore's, a LatestStore's, a OneAtATimeStore's, an AtOnceStore's, a
-// HoldBackStore's, a FailedStore's and a CarryStore's.
+// HoldBackStore's, a FailedStore's, a CarryStore's, a ChainStore's and a
+// BatchStore's.
 // A Store's own tests call it, as the auth starter's do for its tables,
 // in SQLite, Postgres or MySQL:
 //
@@ -1289,6 +1465,408 @@ func TestStore(t *testing.T, open func(t *testing.T) queue.Store) {
 		}
 		if j := claim(t, s, t0, t0.Add(time.Minute)); j != nil {
 			t.Errorf("claimed %+v at once, where it's due in an hour", j)
+		}
+	})
+
+	// The rest are a ChainStore's.
+	chains := func(t *testing.T) queue.ChainStore {
+		t.Helper()
+		s, ok := open(t).(queue.ChainStore)
+		if !ok {
+			t.Skip("not a ChainStore")
+		}
+		return s
+	}
+	// chained pushes a job with rest kept as the rest of its chain.
+	chained := func(t *testing.T, s queue.Store, n int, at time.Time, rest string) *queue.Job {
+		t.Helper()
+		j := &queue.Job{
+			Kind:    "count",
+			Payload: []byte(`{"n":` + strconv.Itoa(n) + `}`),
+			RunAt:   at,
+			Next:    []byte(rest),
+		}
+		if err := s.Push(ctx, j); err != nil {
+			t.Fatalf("Push: %v", err)
+		}
+		return j
+	}
+
+	t.Run("the next job of a chain is pushed as the one before it is done", func(t *testing.T) {
+		s := chains(t)
+		first := chained(t, s, 1, t0, `{"steps":[{"kind":"count","payload":{"n":2}}]}`)
+		ran := claimed(t, s, t0, t0.Add(time.Minute))
+		next := &queue.Job{Kind: "count", Payload: []byte(`{"n":2}`), RunAt: t0.Add(time.Second)}
+		if err := s.DoneAndPush(ctx, ran, next); err != nil {
+			t.Fatalf("DoneAndPush: %v", err)
+		}
+		if next.ID == "" {
+			t.Fatal("DoneAndPush set no ID on the job it pushed")
+		}
+		if next.ID == first.ID {
+			t.Errorf("the next job has the ID of the one that ran, %s", next.ID)
+		}
+		got := claimed(t, s, t0.Add(time.Minute), t0.Add(2*time.Minute))
+		if n(t, got) != 2 {
+			t.Errorf("claimed the job pushed with %d, want the chain's next, 2", n(t, got))
+		}
+		if got.ID != next.ID {
+			t.Errorf("claimed job %s, want the one DoneAndPush pushed, %s", got.ID, next.ID)
+		}
+		if err := s.Done(ctx, got); err != nil {
+			t.Fatalf("Done: %v", err)
+		}
+		if j := claim(t, s, t0.Add(time.Hour), t0.Add(2*time.Hour)); j != nil {
+			t.Errorf("claimed %+v, where the chain is done and the job that ran should be gone", j)
+		}
+	})
+
+	t.Run("a job keeps the rest of its chain, through its claims and a retry", func(t *testing.T) {
+		s := chains(t)
+		rest := `{"steps":[{"kind":"count","payload":{"n":2}}],"catch":{"kind":"count","payload":{"n":9}}}`
+		chained(t, s, 1, t0, rest)
+		first := claimed(t, s, t0, t0.Add(time.Minute))
+		if !bytes.Equal(first.Next, []byte(rest)) {
+			t.Fatalf("the claim gave back %q as the rest of the chain, want %q", first.Next, rest)
+		}
+		first.RunAt, first.Error = t0.Add(time.Minute), "not yet"
+		if err := s.Retry(ctx, first); err != nil {
+			t.Fatalf("Retry: %v", err)
+		}
+		again := claimed(t, s, t0.Add(time.Minute), t0.Add(2*time.Minute))
+		if !bytes.Equal(again.Next, first.Next) {
+			t.Errorf("after a retry the rest of the chain is %q, want %q", again.Next, first.Next)
+		}
+	})
+
+	// The rest are a BatchStore's.
+	batches := func(t *testing.T) queue.BatchStore {
+		t.Helper()
+		s, ok := open(t).(queue.BatchStore)
+		if !ok {
+			t.Skip("not a BatchStore")
+		}
+		return s
+	}
+	// pushBatch pushes a batch of n jobs, due at t0.
+	pushBatch := func(t *testing.T, s queue.BatchStore, n int, keepGoing bool) (*queue.Batch, []*queue.Job) {
+		t.Helper()
+		b := &queue.Batch{
+			Name:      "a batch",
+			Total:     n,
+			Pending:   n,
+			KeepGoing: keepGoing,
+			Callbacks: []byte(`{"then":{"kind":"count","payload":{"n":0}}}`),
+			CreatedAt: t0,
+		}
+		jobs := make([]*queue.Job, 0, n)
+		for i := range n {
+			jobs = append(jobs, &queue.Job{
+				Kind:    "count",
+				Payload: []byte(`{"n":` + strconv.Itoa(i+1) + `}`),
+				RunAt:   t0,
+			})
+		}
+		if err := s.PushBatch(ctx, b, jobs); err != nil {
+			t.Fatalf("PushBatch: %v", err)
+		}
+		if b.ID == "" {
+			t.Fatal("PushBatch set no ID on the batch")
+		}
+		for _, j := range jobs {
+			if j.ID == "" {
+				t.Fatal("PushBatch set no ID on one of its jobs")
+			}
+			if j.Batch != string(b.ID) {
+				t.Fatalf("PushBatch left a job's Batch %q, want the batch's ID %q", j.Batch, b.ID)
+			}
+		}
+		return b, jobs
+	}
+	found := func(t *testing.T, s queue.BatchStore, id queue.BatchID) *queue.Batch {
+		t.Helper()
+		b, err := s.FindBatch(ctx, string(id))
+		if err != nil {
+			t.Fatalf("FindBatch: %v", err)
+		}
+		if b == nil {
+			t.Fatalf("FindBatch(%q) found nothing, with the batch pushed", id)
+		}
+		return b
+	}
+
+	t.Run("a batch and its jobs are pushed together, and the batch is found by its ID", func(t *testing.T) {
+		s := batches(t)
+		b, _ := pushBatch(t, s, 3, false)
+		got := found(t, s, b.ID)
+		if got.Name != "a batch" || got.Total != 3 || got.Pending != 3 || got.Failed != 0 {
+			t.Errorf("found %+v, want a batch of 3, all pending", got)
+		}
+		if got.Ended() {
+			t.Error("the batch is ended, with none of its jobs run")
+		}
+		if !bytes.Equal(got.Callbacks, b.Callbacks) {
+			t.Errorf("the callbacks came back %q, want %q", got.Callbacks, b.Callbacks)
+		}
+		// Its jobs are claimed like any other.
+		j := claimed(t, s, t0, t0.Add(time.Minute))
+		if j.Batch != string(b.ID) {
+			t.Errorf("the claim gave back Batch %q, want %q", j.Batch, b.ID)
+		}
+	})
+
+	t.Run("a batch's jobs count off as they're done, and the last of them ends it, once", func(t *testing.T) {
+		s := batches(t)
+		b, _ := pushBatch(t, s, 2, false)
+		first := claimed(t, s, t0, t0.Add(time.Minute))
+		ended, err := s.BatchDone(ctx, first)
+		if err != nil {
+			t.Fatalf("BatchDone: %v", err)
+		}
+		if ended != nil {
+			t.Errorf("BatchDone gave back the batch with a job still to run: %+v", ended)
+		}
+		if got := found(t, s, b.ID); got.Pending != 1 {
+			t.Errorf("%d pending after one of two ran, want 1", got.Pending)
+		}
+		second := claimed(t, s, t0, t0.Add(time.Minute))
+		ended, err = s.BatchDone(ctx, second)
+		if err != nil {
+			t.Fatalf("BatchDone: %v", err)
+		}
+		if ended == nil {
+			t.Fatal("BatchDone gave back no batch for the last of its jobs")
+		}
+		if !ended.Ended() || ended.Pending != 0 {
+			t.Errorf("the batch ended as %+v, want none pending and an EndedAt", ended)
+		}
+		if !bytes.Equal(ended.Callbacks, b.Callbacks) {
+			t.Errorf("the batch ended with callbacks %q, want %q", ended.Callbacks, b.Callbacks)
+		}
+	})
+
+	t.Run("a job that failed counts off its batch as failed, and drops the jobs that wait", func(t *testing.T) {
+		s := batches(t)
+		pushBatch(t, s, 3, false)
+		j := claimed(t, s, t0, t0.Add(time.Minute))
+		j.Error, j.FailedAt = "no", t0
+		ended, err := s.BatchFailed(ctx, j)
+		if err != nil {
+			t.Fatalf("BatchFailed: %v", err)
+		}
+		if ended == nil {
+			t.Fatal("BatchFailed gave back no batch: the failure should drop the two that wait and end it")
+		}
+		if ended.Failed != 1 || ended.Pending != 0 || !ended.Ended() {
+			t.Errorf("the batch ended as %+v, want 1 failed, 0 pending", ended)
+		}
+		if left := claim(t, s, t0, t0.Add(time.Minute)); left != nil {
+			t.Errorf("claimed %+v: the jobs of a failed batch that waited should be gone", left)
+		}
+	})
+
+	t.Run("a batch that keeps going leaves the jobs that wait", func(t *testing.T) {
+		s := batches(t)
+		b, _ := pushBatch(t, s, 2, true)
+		j := claimed(t, s, t0, t0.Add(time.Minute))
+		j.Error, j.FailedAt = "no", t0
+		ended, err := s.BatchFailed(ctx, j)
+		if err != nil {
+			t.Fatalf("BatchFailed: %v", err)
+		}
+		if ended != nil {
+			t.Errorf("BatchFailed ended the batch, with a job left to run: %+v", ended)
+		}
+		if got := found(t, s, b.ID); got.Pending != 1 || got.Failed != 1 {
+			t.Errorf("the batch is %+v, want 1 pending and 1 failed", got)
+		}
+		if left := claim(t, s, t0, t0.Add(time.Minute)); left == nil {
+			t.Error("the job that waited is gone, where KeepGoing should leave it to run")
+		}
+	})
+
+	t.Run("cancelling a batch drops the jobs that wait and ends it, once", func(t *testing.T) {
+		s := batches(t)
+		b, _ := pushBatch(t, s, 2, false)
+		ended, got, err := s.CancelBatch(ctx, string(b.ID))
+		if err != nil || !got {
+			t.Fatalf("CancelBatch: %v, %v", got, err)
+		}
+		if ended == nil {
+			t.Fatal("CancelBatch gave back no batch, with nothing of it running")
+		}
+		if !ended.Cancelled || !ended.Ended() {
+			t.Errorf("cancelled to %+v, want cancelled and ended", ended)
+		}
+		if left := claim(t, s, t0, t0.Add(time.Minute)); left != nil {
+			t.Errorf("claimed %+v from a cancelled batch", left)
+		}
+		// A second cancel finds it, and ends it no second time.
+		ended, got, err = s.CancelBatch(ctx, string(b.ID))
+		if err != nil || !got {
+			t.Fatalf("the second CancelBatch: %v, %v", got, err)
+		}
+		if ended != nil {
+			t.Errorf("the second CancelBatch ended the batch again: %+v", ended)
+		}
+	})
+
+	t.Run("cancelling leaves the jobs a claim holds, which end the batch", func(t *testing.T) {
+		s := batches(t)
+		b, _ := pushBatch(t, s, 2, false)
+		held := claimed(t, s, t0, t0.Add(time.Minute))
+		ended, got, err := s.CancelBatch(ctx, string(b.ID))
+		if err != nil || !got {
+			t.Fatalf("CancelBatch: %v, %v", got, err)
+		}
+		if ended != nil {
+			t.Errorf("CancelBatch ended the batch, with one of its jobs held: %+v", ended)
+		}
+		ended, err = s.BatchDone(ctx, held)
+		if err != nil {
+			t.Fatalf("BatchDone: %v", err)
+		}
+		if ended == nil {
+			t.Fatal("the held job of a cancelled batch didn't end it when it was done")
+		}
+		if !ended.Cancelled {
+			t.Error("the batch ended without its Cancelled")
+		}
+	})
+
+	t.Run("a late BatchDone, once another claim has the job, leaves the batch alone", func(t *testing.T) {
+		s := batches(t)
+		b, _ := pushBatch(t, s, 1, false)
+		first := claimed(t, s, t0, t0.Add(time.Minute))
+		second := claimed(t, s, t0.Add(2*time.Minute), t0.Add(3*time.Minute))
+		if second.Attempts == first.Attempts {
+			t.Fatal("the second claim has the first's attempt: the hold didn't run out")
+		}
+		if ended, err := s.BatchDone(ctx, first); err != nil || ended != nil {
+			t.Fatalf("the late BatchDone: %+v, %v, want nothing", ended, err)
+		}
+		if got := found(t, s, b.ID); got.Pending != 1 || got.Ended() {
+			t.Errorf("the batch is %+v, want its one job still pending", got)
+		}
+	})
+
+	t.Run("the batches that haven't ended are listed, the newest first", func(t *testing.T) {
+		s := batches(t)
+		first, _ := pushBatch(t, s, 1, false)
+		second, _ := pushBatch(t, s, 1, false)
+		running, err := s.Batches(ctx)
+		if err != nil {
+			t.Fatalf("Batches: %v", err)
+		}
+		if len(running) != 2 {
+			t.Fatalf("listed %d batches, want the 2 pushed", len(running))
+		}
+		if running[0].ID != second.ID || running[1].ID != first.ID {
+			t.Errorf("listed %s then %s, want the newest first, %s then %s", running[0].ID, running[1].ID, second.ID, first.ID)
+		}
+		// One that ends drops off the list.
+		j := claimed(t, s, t0, t0.Add(time.Minute))
+		if _, err := s.BatchDone(ctx, j); err != nil {
+			t.Fatalf("BatchDone: %v", err)
+		}
+		running, err = s.Batches(ctx)
+		if err != nil {
+			t.Fatalf("Batches: %v", err)
+		}
+		if len(running) != 1 {
+			t.Fatalf("listed %d batches after one ended, want 1", len(running))
+		}
+	})
+
+	t.Run("a batch that isn't there is found by nobody and cancelled by nobody", func(t *testing.T) {
+		s := batches(t)
+		b, err := s.FindBatch(ctx, "999999")
+		if err != nil || b != nil {
+			t.Errorf("FindBatch of a batch that isn't there: %+v, %v", b, err)
+		}
+		ended, got, err := s.CancelBatch(ctx, "999999")
+		if err != nil || got || ended != nil {
+			t.Errorf("CancelBatch of a batch that isn't there: %+v, %v, %v", ended, got, err)
+		}
+	})
+
+	t.Run("the batches that ended are pruned, and those still running aren't", func(t *testing.T) {
+		s := batches(t)
+		over, _ := pushBatch(t, s, 1, false)
+		running, _ := pushBatch(t, s, 1, false)
+		j := claimed(t, s, t0, t0.Add(time.Minute))
+		if _, err := s.BatchDone(ctx, j); err != nil {
+			t.Fatalf("BatchDone: %v", err)
+		}
+		n, err := s.PruneBatches(ctx, time.Now().Add(time.Hour))
+		if err != nil {
+			t.Fatalf("PruneBatches: %v", err)
+		}
+		if n != 1 {
+			t.Errorf("pruned %d batches, want the one that ended", n)
+		}
+		if b, err := s.FindBatch(ctx, string(over.ID)); err != nil || b != nil {
+			t.Errorf("the batch that ended is still there: %+v, %v", b, err)
+		}
+		if b, err := s.FindBatch(ctx, string(running.ID)); err != nil || b == nil {
+			t.Errorf("the batch still running was pruned: %+v, %v", b, err)
+		}
+	})
+
+	t.Run("of the workers that end a batch's last jobs at once, one gets the batch", func(t *testing.T) {
+		s := batches(t)
+		const jobs = 8
+		b, _ := pushBatch(t, s, jobs, false)
+		claims := make([]*queue.Job, 0, jobs)
+		for range jobs {
+			claims = append(claims, claimed(t, s, t0, t0.Add(time.Minute)))
+		}
+		var mu sync.Mutex
+		var ended []*queue.Batch
+		var wg sync.WaitGroup
+		for _, j := range claims {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				got, err := s.BatchDone(ctx, j)
+				mu.Lock()
+				defer mu.Unlock()
+				if err != nil {
+					t.Errorf("BatchDone: %v", err)
+					return
+				}
+				if got != nil {
+					ended = append(ended, got)
+				}
+			}()
+		}
+		wg.Wait()
+		if len(ended) != 1 {
+			t.Fatalf("%d of the %d workers were given the batch, want exactly one", len(ended), jobs)
+		}
+		if got := found(t, s, b.ID); got.Pending != 0 || !got.Ended() {
+			t.Errorf("the batch is %+v, want none pending and ended", got)
+		}
+	})
+
+	t.Run("a late DoneAndPush, once another claim has the job, leaves it alone and pushes nothing", func(t *testing.T) {
+		s := chains(t)
+		chained(t, s, 1, t0, `{"steps":[{"kind":"count","payload":{"n":2}}]}`)
+		first := claimed(t, s, t0, t0.Add(time.Minute))
+		// Its hold runs out, and another worker takes it.
+		second := claimed(t, s, t0.Add(2*time.Minute), t0.Add(3*time.Minute))
+		if second.Attempts == first.Attempts {
+			t.Fatalf("the second claim has attempt %d, as the first: the hold didn't run out", second.Attempts)
+		}
+		next := &queue.Job{Kind: "count", Payload: []byte(`{"n":2}`), RunAt: t0}
+		if err := s.DoneAndPush(ctx, first, next); err != nil {
+			t.Fatalf("the late DoneAndPush: %v", err)
+		}
+		if err := s.Done(ctx, second); err != nil {
+			t.Fatalf("Done: %v", err)
+		}
+		if j := claim(t, s, t0.Add(time.Hour), t0.Add(2*time.Hour)); j != nil {
+			t.Errorf("claimed %+v: the late DoneAndPush pushed the chain's next job a second time", j)
 		}
 	})
 }
