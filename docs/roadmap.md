@@ -8506,11 +8506,11 @@ Choices made on the way:
   bare `CASE`, which needed `$3::bigint`. Both were found by
   `TestStore`'s new promises on the starters' tables, not by a test
   written for them.
-- **No release yet:** `Step`, `Chain`, `NewChain`, `PendingBatch`,
+- **Released as v1.11.0:** `Step`, `Chain`, `NewChain`, `PendingBatch`,
   `NewBatch`, `Batch`, `BatchID`, `ChainStore`, `BatchStore`,
   `Queue.FindBatch`, `Queue.CancelBatch` and `Job`'s `Next` and `Batch`
   are added, and the stores an app writes gain no method, so gorelease
-  reports a minor: v1.11.0 when it's cut.
+  reports a minor.
 
 ## Decisions
 

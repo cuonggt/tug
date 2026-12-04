@@ -233,6 +233,29 @@ files to take from an app made by that release, which `tug upgrade` now
 does; what they say of tug's API, and of migrations, is still for the
 app to do.
 
+### v1.11.0
+
+`go get github.com/cuonggt/tug@v1.11.0`, and the CLI at v1.11.0, then
+`tug upgrade`, for jobs that run in order and jobs that end together:
+`queue.Step`, one job of a kind with its value, not yet pushed, of which
+`queue.NewChain` runs its steps in order, each pushed as the one before it
+is done, so one of them is on the queue at a time, and `queue.NewBatch`
+pushes a set whose last job ends the batch and runs its `Then`, `Catch` or
+`Finally`, with `KeepGoing`, `Queue.FindBatch` and `Queue.CancelBatch`
+([Background jobs](jobs.md#chains-and-batches)). A Store of the app's own
+keeps them through two interfaces beside the ones it has,
+`queue.ChainStore` and `queue.BatchStore`, which `queuetest.TestStore`
+checks; a Store without them is as it was, and a chain or a batch pushed
+to it panics where it's pushed.
+
+In the starters it's the `jobs` table's `next` and `batch_id` columns and
+the `batches` table, whose migration `tug upgrade` writes for the app to
+run as it next starts: it adds columns and a table, so an app with jobs in
+flight keeps them. `./blog jobs batches` says where the batches stand,
+`jobs batch <id>` where one does, and `jobs cancel <id>` stops it, and
+`prune-batches` deletes every night the batches that ended a day ago.
+Nothing an app calls changed since v1.10.0.
+
 ### v1.10.0
 
 `go get github.com/cuonggt/tug@v1.10.0`, and the CLI at v1.10.0, then
