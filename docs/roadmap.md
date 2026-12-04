@@ -87,6 +87,7 @@ to 3.11.0, November 2026), written against
 | M78 | A request's cost, watched  | done   |
 | M79 | Social login               | done   |
 | M80 | SSR, in four languages     | done   |
+| M81 | Chains and batches         | later  |
 
 M1 to M3 is the minimum usable version: a create, edit and delete app, end
 to end.
@@ -8371,6 +8372,122 @@ Choices made on the way:
   blob every translation names.
 - **No release:** the guide is published from main, so the pages are on
   the website once pushed.
+
+## M81 · Chains and batches — later
+
+The queue runs each job on its own. A kind's jobs wait their turn, so many
+at once, at a rate, one at a time for each value, and a job that fails for
+good is logged, listed and run again by a command. What it hasn't is a job
+that waits for another to finish, or an end to a set of them. An app that
+imports a file, resizes what it made and then mails the owner writes each
+handler knowing the next, so the order is spread through three kinds and a
+step inserted later changes two of them; and an app that sends a
+newsletter's ten thousand mails counts the rows itself to know when they
+have gone, which two instances finishing at once both see at the same
+moment. M29 left both out, a chain as a job that pushes the next and a
+batch as a table with nothing yet asking for one; this is that ask.
+Released as v1.11.0.
+
+- **A step:** `Kind[T].Step(v)`, one job of a kind with the value it would
+  be pushed with, a `queue.Step`, which a chain's links and a batch's jobs
+  and callbacks are all made of, so each keeps its own type where a chain's
+  steps are of several kinds.
+- **A chain:** `queue.Chain(steps...)`, whose `Push` puts the first on the
+  queue and keeps the rest with it, `PushAt` for later, and `In(s)` for a
+  transaction of the app's, as a kind's `In` is. The next is pushed as the
+  one before is done, in the same step as its `Done`, so nothing between
+  them can lose it; a step that fails for good drops the rest and pushes
+  the chain's `Catch`.
+- **A batch:** `queue.Batch(steps...)`, with `Name`, `Then`, `Catch` and
+  `Finally`, each a step of its own, and `Push`, `PushAt` and `In(s)`,
+  which give back a `BatchID`: the batch and its jobs are kept together,
+  each job counted off as it's done or fails for good, and the last of them
+  pushes `Then` or `Catch`, and `Finally` after it, on the one instance the
+  store says ended it.
+- **A batch, looked at and stopped:** `queue.FindBatch(ctx, id)`, a
+  `*Batch` of its name, its counts, its times and whether it was cancelled,
+  and `queue.CancelBatch(ctx, id)`, which deletes the jobs of it that wait
+  and lets the ones a claim holds end, after which `Finally` is pushed.
+- **A batch that may fail:** a job that fails for good fails its batch and
+  cancels the rest, unless `queue.KeepGoing()`, which lets them run and
+  ends in `Catch` all the same.
+- **Stores:** `queue.ChainStore` and `queue.BatchStore` beside the others,
+  `queuetest.TestStore`'s promises for them, `queuetest.Memory`, and the
+  starters' tables in each database: a `next` column on `jobs` for the
+  steps a chain hasn't pushed, a `batch_id` column, and a `batches` table,
+  each a migration of its own.
+- **The commands:** the starters' `jobs` command lists the batches that
+  haven't ended and says where each stands, `jobs batches` and `jobs batch
+  <id>`, and `prune-batches` runs every night beside `prune-jobs`.
+- **The guide:** Background jobs.
+- **Tests:** the stores' promises on the memory store and on the starters',
+  in each database, with claims at once, as from two instances: a chain
+  whose next step is pushed as the one before is done and not before, its
+  rest dropped by a step that failed, its `Catch` pushed once, a chain of
+  one, and a chain pushed in a transaction that rolls back; a batch whose
+  jobs are counted off once each, through their retries, by two instances
+  claiming at once, with `Then` pushed by exactly one of them, `Catch` for
+  a batch with a failure, `Finally` after either, a batch cancelled while
+  its jobs run and one cancelled before any does, a batch of a kind that
+  isn't handled, and the batches pruned. In the queue, a chain's steps in
+  order with the values they were pushed with, a step of a unique kind
+  taking its key at its turn, a batch's jobs under their kinds' `Rate` and
+  `AtOnce`, a job of a cancelled batch passed over, and what `Observe` is
+  told of each. In the starters, the migrations on a database with jobs in
+  flight, the `jobs` command's batches, and an app made with `tug new` that
+  runs a chain and a batch end to end.
+
+Choices, to settle before any code:
+
+- **A callback is a step, not a closure:** a batch ends on whichever
+  instance counts off its last job, maybe days later and after a deploy, so
+  a function closed over the request that made it has nowhere left to run.
+  Laravel serializes its closures, where a step is a job of a kind the app
+  already has, which the queue runs as it runs any other, with its own
+  attempts, timeout, `Carried` and `OnFail`, and which fails and is listed
+  as any other does.
+- **A chain carries its rest, and needs no table:** the steps that haven't
+  been pushed ride with the job that's running, in a `next` column, as
+  `at_once`, `alone_key` and `carried` ride with it, so a chain is one row
+  at a time and no claim need tell a chain's job from any other. Only the
+  push of the next and the `Done` of the one before have to happen
+  together, which is a `ChainStore`'s one statement.
+- **A batch needs one,** as M29 said: its counts are what the app asks
+  after, and what decides which instance pushes `Then`, and that is a row
+  being updated, not a job.
+- **One job at a time in a chain,** so a chain of a hundred steps is a
+  hundred pushes over its life and never a hundred rows waiting: a step not
+  yet pushed can't be claimed, a unique kind's step takes its key when its
+  turn comes rather than when the chain was pushed, and a step added to the
+  chain's code reaches the chains in flight that haven't got there.
+- **The limits stay the kind's:** a batch of ten thousand mails of a kind
+  with `Rate` goes at that rate, and `AtOnce` and `OneAtATime` count its
+  jobs with every other of their kind. A batch says what its jobs belong
+  to, not how fast they run, so an app needs no second set of limits and
+  the claims need no second count.
+- **A retry isn't a failure:** a job counts against its batch once it's
+  done or has failed for good, so a batch whose jobs are all retrying is
+  still running, and its `Then` waits for them.
+- **A claim can't be taken back,** so `CancelBatch` deletes what waits and
+  leaves what runs: a job that's halfway through sending a mail is better
+  finished than abandoned, and `Finally` waits for it, as `prune-jobs`
+  waits for a claim's hold.
+- **`Observe` says nothing new:** its `Ran` is told of a batch's jobs one
+  by one as it is now, and a batch that ends is the app's own event, its
+  `Then` or `Catch`, which it can count there.
+- **`Step` is the name to settle:** it reads for a chain, `resize.Step(a)`,
+  and stands for a batch's jobs and its callbacks too, where `Job` is
+  taken by the Store's and `Kind[T].Push` is what pushes one now. The
+  alternative is a name for a job not yet pushed, with `Chain` and `Batch`
+  taking it.
+- **A migration of its own for each,** as a released migration is never
+  changed: the `batches` table and the two columns on `jobs` are new files
+  in every layer, added to `cmd/tug/migrations.sha256`, which `tug upgrade`
+  adds to an app as it is.
+- **Released as v1.11.0:** `Chain`, `Batch`, `Step`, `BatchID`,
+  `ChainStore`, `BatchStore`, `FindBatch`, `CancelBatch` and `KeepGoing`
+  are added, the stores an app writes gain no method, so gorelease's job
+  reports a minor.
 
 ## Decisions
 
