@@ -98,8 +98,9 @@ func (s *jobs) PushScheduled(ctx context.Context, schedule string, j *queue.Job)
 // inserted while one of its kind and key waits.
 func insertJob(ctx context.Context, db dbtx, j *queue.Job) (bool, error) {
 	res, err := db.ExecContext(ctx, `
-		INSERT INTO jobs (kind, payload, run_at, unique_key, alone_key, at_once, carried) VALUES (?, ?, ?, NULLIF(?, ''), ?, NULLIF(?, 0), NULLIF(?, ''))`,
-		j.Kind, string(j.Payload), j.RunAt.UnixMilli(), j.Key, aloneKey(j), j.AtOnce, carriedOf(j))
+		INSERT INTO jobs (kind, payload, run_at, unique_key, alone_key, at_once, carried, next, batch_id)
+		VALUES (?, ?, ?, NULLIF(?, ''), ?, NULLIF(?, 0), NULLIF(?, ''), NULLIF(?, ''), ?)`,
+		j.Kind, string(j.Payload), j.RunAt.UnixMilli(), j.Key, aloneKey(j), j.AtOnce, carriedOf(j), nextOf(j), batchID(j))
 	if taken(err) {
 		return false, nil
 	}
@@ -161,13 +162,13 @@ func (s *jobs) claim(ctx context.Context, now, until time.Time) (_ *queue.Job, a
 	j := &queue.Job{}
 	var id, runAt int64
 	var payload string
-	var lastErr, alone, carried sql.NullString
-	var atOnce sql.NullInt64
+	var lastErr, alone, carried, next sql.NullString
+	var atOnce, batch sql.NullInt64
 	at := now.UnixMilli()
 	err = tx.QueryRowContext(ctx, `
-		SELECT due.id, due.kind, due.payload, due.run_at, due.attempts, due.error, due.alone_key, due.at_once, due.carried FROM jobs AS due WHERE `+claimable+`
+		SELECT due.id, due.kind, due.payload, due.run_at, due.attempts, due.error, due.alone_key, due.at_once, due.carried, due.next, due.batch_id FROM jobs AS due WHERE `+claimable+`
 		ORDER BY due.run_at, due.id LIMIT 1
-		FOR UPDATE SKIP LOCKED`, at, at, at, at, at).Scan(&id, &j.Kind, &payload, &runAt, &j.Attempts, &lastErr, &alone, &atOnce, &carried)
+		FOR UPDATE SKIP LOCKED`, at, at, at, at, at).Scan(&id, &j.Kind, &payload, &runAt, &j.Attempts, &lastErr, &alone, &atOnce, &carried, &next, &batch)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -218,6 +219,7 @@ func (s *jobs) claim(ctx context.Context, now, until time.Time) (_ *queue.Job, a
 	}
 	j.ID, j.Payload, j.RunAt, j.Error = strconv.FormatInt(id, 10), []byte(payload), time.UnixMilli(runAt), lastErr.String
 	j.Carried = carriedFrom(carried)
+	j.Next, j.Batch = nextFrom(next), batchFrom(batch)
 	j.Attempts++
 	return j, false, nil
 }
@@ -300,6 +302,279 @@ func (s *jobs) RunAgain(ctx context.Context, id string, at time.Time) (bool, err
 
 // jobID is a job's ID as the table has it, from the ID a Job has, or the
 // jobs command is given: 0, which no job has, for one that isn't a number.
+// DoneAndPush takes the job that ran away and pushes the next of its
+// chain in one transaction, so a chain is never lost between the two.
+func (s *jobs) DoneAndPush(ctx context.Context, j, next *queue.Job) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, "DELETE FROM jobs WHERE id = ? AND attempts = ?", jobID(j.ID), j.Attempts)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return nil // a later claim has the job, and its chain is that claim's
+	}
+	if _, err := insertJob(ctx, tx, next); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// PushBatch keeps the batch and pushes its jobs in one transaction, so a
+// batch is never kept without its jobs, nor its jobs without it.
+func (s *jobs) PushBatch(ctx context.Context, b *queue.Batch, jobs []*queue.Job) error {
+	return s.inTx(ctx, func(ctx context.Context, tx dbtx) error {
+		res, err := tx.ExecContext(ctx, `
+			INSERT INTO batches (name, total, pending, keep_going, callbacks, created_at)
+			VALUES (?, ?, ?, ?, NULLIF(?, ''), ?)`,
+			b.Name, b.Total, b.Pending, b.KeepGoing, string(b.Callbacks), b.CreatedAt.UnixMilli())
+		if err != nil {
+			return err
+		}
+		id, err := res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		b.ID = queue.BatchID(strconv.FormatInt(id, 10))
+		for _, j := range jobs {
+			j.Batch = string(b.ID)
+			if _, err := insertJob(ctx, tx, j); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// inTx runs fn in the transaction a handler gave the Store, or in one of
+// its own, which it commits.
+func (s *jobs) inTx(ctx context.Context, fn func(context.Context, dbtx) error) error {
+	if s.tx != nil {
+		return fn(ctx, s.tx)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := fn(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// BatchDone takes the job that ran away and counts it off its batch, in
+// one transaction, and gives the batch back when this call ended it.
+func (s *jobs) BatchDone(ctx context.Context, j *queue.Job) (*queue.Batch, error) {
+	return s.countOff(ctx, j, func(ctx context.Context, tx *sql.Tx) (int, int, error) {
+		res, err := tx.ExecContext(ctx, "DELETE FROM jobs WHERE id = ? AND attempts = ?", jobID(j.ID), j.Attempts)
+		if err != nil {
+			return 0, 0, err
+		}
+		n, err := res.RowsAffected()
+		return int(n), 0, err
+	})
+}
+
+// BatchFailed keeps the job as failed and counts it off its batch, and
+// unless the batch keeps going, drops the jobs of it no claim holds, which
+// count off with it: a job whose hold ran out is left to be claimed again.
+func (s *jobs) BatchFailed(ctx context.Context, j *queue.Job) (*queue.Batch, error) {
+	return s.countOff(ctx, j, func(ctx context.Context, tx *sql.Tx) (int, int, error) {
+		res, err := tx.ExecContext(ctx, "UPDATE jobs SET failed_at = NOW(6), held_until = 0, error = ? WHERE id = ? AND attempts = ?",
+			j.Error, jobID(j.ID), j.Attempts)
+		if err != nil {
+			return 0, 0, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil || n == 0 {
+			return 0, 0, err
+		}
+		dropped, err := dropWaiting(ctx, tx, j.Batch, true)
+		return 1 + dropped, 1, err
+	})
+}
+
+// countOff runs change, which finishes the job and says how many jobs of
+// the batch it took off and how many of those failed, and then counts them
+// off the batch, giving it back when this call ended it.
+func (s *jobs) countOff(ctx context.Context, j *queue.Job, change func(context.Context, *sql.Tx) (int, int, error)) (*queue.Batch, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	off, failed, err := change(ctx, tx)
+	if err != nil || off == 0 {
+		return nil, err
+	}
+	b, err := takeOff(ctx, tx, j.Batch, off, failed, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// takeOff counts off jobs of the batch, of which failed failed, and gives
+// the batch back when nothing of it is left to run and this is the call
+// that ended it. MySQL has no RETURNING, so it takes the batch's row for
+// writing first, which the claims ending its last jobs at once then take
+// in turn, and reads the row back after the update: ended_at is set by the
+// one call that finds nothing left, so a batch's callbacks run once.
+func takeOff(ctx context.Context, tx *sql.Tx, id string, off, failed int, now time.Time) (*queue.Batch, error) {
+	var pending int
+	var ended sql.NullInt64
+	err := tx.QueryRowContext(ctx, "SELECT pending, ended_at FROM batches WHERE id = ? FOR UPDATE", jobID(id)).Scan(&pending, &ended)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil // no such batch
+	}
+	if err != nil {
+		return nil, err
+	}
+	if ended.Valid {
+		return nil, nil // it had ended already
+	}
+	left := max(pending-off, 0)
+	endedAt := any(nil)
+	if left == 0 {
+		endedAt = now.UnixMilli()
+	}
+	_, err = tx.ExecContext(ctx, "UPDATE batches SET pending = ?, failed = failed + ?, ended_at = ? WHERE id = ?",
+		left, failed, endedAt, jobID(id))
+	if err != nil {
+		return nil, err
+	}
+	if left > 0 {
+		return nil, nil
+	}
+	return scanBatch(tx.QueryRowContext(ctx, "SELECT "+batchColumns+" FROM batches WHERE id = ?", jobID(id)))
+}
+
+// dropWaiting deletes the jobs of the batch that no claim holds, and says
+// how many: those a claim holds run to the end, as a claim can't be taken
+// back, and a job whose hold ran out is claimed again. With unlessKeeping,
+// for a failure rather than a cancel, it deletes nothing from a batch
+// whose KeepGoing says its other jobs still run.
+func dropWaiting(ctx context.Context, tx *sql.Tx, id string, unlessKeeping bool) (int, error) {
+	if unlessKeeping {
+		var keepGoing bool
+		err := tx.QueryRowContext(ctx, "SELECT keep_going FROM batches WHERE id = ?", jobID(id)).Scan(&keepGoing)
+		if err != nil || keepGoing {
+			if errors.Is(err, sql.ErrNoRows) {
+				err = nil
+			}
+			return 0, err
+		}
+	}
+	res, err := tx.ExecContext(ctx, "DELETE FROM jobs WHERE batch_id = ? AND failed_at IS NULL AND held_until = 0", jobID(id))
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
+
+// FindBatch is the batch with the ID, or nil for one the table hasn't.
+func (s *jobs) FindBatch(ctx context.Context, id string) (*queue.Batch, error) {
+	b, err := scanBatch(s.db.QueryRowContext(ctx, "SELECT "+batchColumns+" FROM batches WHERE id = ?", jobID(id)))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return b, err
+}
+
+// Batches lists the batches that haven't ended, the newest first.
+func (s *jobs) Batches(ctx context.Context) ([]*queue.Batch, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT "+batchColumns+" FROM batches WHERE ended_at IS NULL ORDER BY created_at DESC, id DESC")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var running []*queue.Batch
+	for rows.Next() {
+		b, err := scanBatch(rows)
+		if err != nil {
+			return nil, err
+		}
+		running = append(running, b)
+	}
+	return running, rows.Err()
+}
+
+// CancelBatch marks the batch cancelled and drops the jobs of it that
+// wait, which count off: the jobs a claim holds run to the end, and the
+// last of them ends the batch.
+func (s *jobs) CancelBatch(ctx context.Context, id string) (*queue.Batch, bool, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, false, err
+	}
+	defer tx.Rollback()
+	var ended sql.NullInt64
+	err = tx.QueryRowContext(ctx, "SELECT ended_at FROM batches WHERE id = ? FOR UPDATE", jobID(id)).Scan(&ended)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE batches SET cancelled = 1 WHERE id = ?", jobID(id)); err != nil {
+		return nil, false, err
+	}
+	if ended.Valid {
+		// Over already: cancelling leaves it, and ends it no second time.
+		return nil, true, tx.Commit()
+	}
+	dropped, err := dropWaiting(ctx, tx, id, false)
+	if err != nil {
+		return nil, true, err
+	}
+	b, err := takeOff(ctx, tx, id, dropped, 0, time.Now())
+	if err != nil {
+		return nil, true, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, true, err
+	}
+	return b, true, nil
+}
+
+// PruneBatches deletes the batches that ended before t.
+func (s *jobs) PruneBatches(ctx context.Context, before time.Time) (int, error) {
+	res, err := s.db.ExecContext(ctx, "DELETE FROM batches WHERE ended_at IS NOT NULL AND ended_at < ?", before.UnixMilli())
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
+
+// batchID is the batch a job belongs to as its column takes it, or NULL
+// for a job that belongs to none, where MySQL wants a number and not the
+// empty string batchOf would give it.
+func batchID(j *queue.Job) any {
+	if j.Batch == "" {
+		return nil
+	}
+	return jobID(j.Batch)
+}
+
+// batchFrom reads a job's batch back as the queue has it, a string.
+func batchFrom(column sql.NullInt64) string {
+	if !column.Valid {
+		return ""
+	}
+	return strconv.FormatInt(column.Int64, 10)
+}
+
 func jobID(id string) int64 {
 	n, _ := strconv.ParseInt(id, 10, 64)
 	return n

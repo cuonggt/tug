@@ -449,6 +449,7 @@ func newApp(cfg tug.Config, e env) (*tug.App, error) {
 	a.notificationMail = queue.Handle(e.Queue, "notification-mail", a.mailNotification)
 	a.deleteFile = queue.Handle(e.Queue, "delete-file", a.deleteStoredFile)
 	queue.Handle(e.Queue, "prune-jobs", a.jobs.prune).Schedule(queue.Cron("@daily"), struct{}{})
+	queue.Handle(e.Queue, "prune-batches", a.jobs.pruneBatches).Schedule(queue.Cron("@daily"), struct{}{})
 	queue.Handle(e.Queue, "prune-notifications", a.notifications.prune).Schedule(queue.Cron("@daily"), struct{}{})
 	queue.Handle(e.Queue, "prune-throttles", counts.prune).Schedule(queue.Every(time.Hour), struct{}{})
 	queue.Handle(e.Queue, "prune-cache", cached.prune).Schedule(queue.Every(time.Hour), struct{}{})
@@ -592,7 +593,7 @@ func newApp(cfg tug.Config, e env) (*tug.App, error) {
 	// migrations.go.
 [[- end ]]
 	app.Command("jobs", "list the jobs that failed for good; jobs retry <id>, or retry all, runs them again", func(ctx context.Context, args []string) error {
-		return jobsCommand(ctx, a.jobs, os.Args[0], args, os.Stdout)
+		return jobsCommand(ctx, a.jobs, e.Queue, os.Args[0], args, os.Stdout)
 	})
 	app.Command("migrate", "run the migrations that haven't run; migrate status lists them, and migrate down undoes the last", func(ctx context.Context, args []string) error {
 		ms, err := migrations()

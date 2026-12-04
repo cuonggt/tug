@@ -172,6 +172,7 @@ func (d *database) keeper() (session.Keeper, error) {
 [[- end ]]
 func (d *database) use(app *tug.App) error {
 	queue.Handle(d.queue, "prune-jobs", d.jobs.prune).Schedule(queue.Cron("@daily"), struct{}{})
+	queue.Handle(d.queue, "prune-batches", d.jobs.pruneBatches).Schedule(queue.Cron("@daily"), struct{}{})
 	queue.Handle(d.queue, "prune-throttles", (&throttles{db: d.db}).prune).Schedule(queue.Every(time.Hour), struct{}{})
 	queue.Handle(d.queue, "prune-cache", (&cacheTable{db: d.db}).prune).Schedule(queue.Every(time.Hour), struct{}{})
 	queue.Handle(d.queue, "prune-sessions", (&sessionTable{db: d.db}).prune).Schedule(queue.Every(time.Hour), struct{}{})
@@ -191,7 +192,7 @@ func (d *database) use(app *tug.App) error {
 [[- end ]]
 
 	app.Command("jobs", "list the jobs that failed for good; jobs retry <id>, or retry all, runs them again", func(ctx context.Context, args []string) error {
-		return jobsCommand(ctx, d.jobs, os.Args[0], args, os.Stdout)
+		return jobsCommand(ctx, d.jobs, d.queue, os.Args[0], args, os.Stdout)
 	})
 	app.Command("migrate", "run the migrations that haven't run; migrate status lists them, and migrate down undoes the last", func(ctx context.Context, args []string) error {
 		ms, err := migrations()

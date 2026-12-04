@@ -108,13 +108,88 @@ func failJob(t *testing.T, s *jobs, payload, err string, request ...string) {
 	}
 }
 
+// commandQueue is a queue on s, for the jobs command to cancel a batch
+// through: the command runs in place of the server, so its queue runs no
+// jobs, and the app that serves finds what it pushes.
+func commandQueue(s *jobs) *queue.Queue {
+	return queue.New(queue.Config{Store: s})
+}
+
+func TestTheJobsCommandSaysWhereABatchStandsAndCancelsIt(t *testing.T) {
+	s := &jobs{db: testDB(t)}
+	ctx := context.Background()
+	q := commandQueue(s)
+	sweep := queue.Handle(q, "sweep", func(context.Context, struct{}) error { return nil })
+	id, err := queue.NewBatch(sweep.Step(struct{}{}), sweep.Step(struct{}{})).
+		Name("the November newsletter").Finally(sweep.Step(struct{}{})).Push(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var out strings.Builder
+	if err := jobsCommand(ctx, s, q, "./blog", []string{"batches"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"1 batch running", string(id), "2 jobs of 2 left"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the list has no %q:\n%s", want, out.String())
+		}
+	}
+
+	out.Reset()
+	if err := jobsCommand(ctx, s, q, "./blog", []string{"batch", string(id)}, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Batch " + string(id), "the November newsletter", "2 jobs of 2 left", "pushed at "} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the batch's page has no %q:\n%s", want, out.String())
+		}
+	}
+
+	// Cancelling takes the jobs that wait, and ends the batch.
+	out.Reset()
+	if err := jobsCommand(ctx, s, q, "./blog", []string{"cancel", string(id)}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "cancelled") {
+		t.Errorf("cancelling said %q", out.String())
+	}
+	b, err := q.FindBatch(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !b.Cancelled || !b.Ended() {
+		t.Errorf("the batch is %+v, want cancelled and ended", b)
+	}
+	// A second cancel says it has ended, and a batch that isn't there is
+	// an error.
+	out.Reset()
+	if err := jobsCommand(ctx, s, q, "./blog", []string{"cancel", string(id)}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "has ended already") {
+		t.Errorf("cancelling again said %q", out.String())
+	}
+	if err := jobsCommand(ctx, s, q, "./blog", []string{"batch", "999999"}, &out); err == nil {
+		t.Error("a batch that isn't there was no error")
+	}
+
+	out.Reset()
+	if err := jobsCommand(ctx, s, q, "./blog", []string{"batches"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "No batch is running.\n" {
+		t.Errorf("with the batch cancelled, the list says %q", out.String())
+	}
+}
+
 func TestTheJobsCommandListsTheJobsThatFailedAndRunsThemAgain(t *testing.T) {
 	s := &jobs{db: testDB(t)}
 	ctx := context.Background()
 	failJob(t, s, `{"user":1}`, "550 no such mailbox: ann@example.com")
 	failJob(t, s, `{"user":2}`, "550 no such mailbox: bob@example.com", "TQ4REGISTER2")
 	var out strings.Builder
-	if err := jobsCommand(ctx, s, "./blog", nil, &out); err != nil {
+	if err := jobsCommand(ctx, s, commandQueue(s), "./blog", nil, &out); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"2 jobs failed for good", "verify-mail", `{"user":1}`, "550 no such mailbox: bob@example.com", "after 1 attempt\n", "after 1 attempt, pushed by request TQ4REGISTER2\n", "./blog jobs retry <id>"} {
@@ -129,7 +204,7 @@ func TestTheJobsCommandListsTheJobsThatFailedAndRunsThemAgain(t *testing.T) {
 		t.Fatalf("failed: %v, %v", failed, err)
 	}
 	out.Reset()
-	if err := jobsCommand(ctx, s, "./blog", []string{"retry", failed[1].ID}, &out); err != nil || out.String() != "1 job back to run, as the app's queue finds it.\n" {
+	if err := jobsCommand(ctx, s, commandQueue(s), "./blog", []string{"retry", failed[1].ID}, &out); err != nil || out.String() != "1 job back to run, as the app's queue finds it.\n" {
 		t.Fatalf("retry %s: %q, %v", failed[1].ID, out.String(), err)
 	}
 	now := time.Now().Add(time.Second)
@@ -137,18 +212,18 @@ func TestTheJobsCommandListsTheJobsThatFailedAndRunsThemAgain(t *testing.T) {
 		t.Errorf("claimed %+v, %v: want the job run again, from its first attempt", j, err)
 	}
 	out.Reset()
-	if err := jobsCommand(ctx, s, "./blog", []string{"retry", "all"}, &out); err != nil || !strings.HasPrefix(out.String(), "1 job back to run") {
+	if err := jobsCommand(ctx, s, commandQueue(s), "./blog", []string{"retry", "all"}, &out); err != nil || !strings.HasPrefix(out.String(), "1 job back to run") {
 		t.Errorf("retry all: %q, %v", out.String(), err)
 	}
 
-	if err := jobsCommand(ctx, s, "./blog", []string{"retry", failed[1].ID}, &out); err == nil || !strings.Contains(err.Error(), "no job "+failed[1].ID+" has failed for good") {
+	if err := jobsCommand(ctx, s, commandQueue(s), "./blog", []string{"retry", failed[1].ID}, &out); err == nil || !strings.Contains(err.Error(), "no job "+failed[1].ID+" has failed for good") {
 		t.Errorf("retry of a job that hasn't failed: %v", err)
 	}
-	if err := jobsCommand(ctx, s, "./blog", []string{"forget", "all"}, &out); err == nil || !strings.Contains(err.Error(), "./blog jobs retry <id>") {
+	if err := jobsCommand(ctx, s, commandQueue(s), "./blog", []string{"forget", "all"}, &out); err == nil || !strings.Contains(err.Error(), "./blog jobs retry <id>") {
 		t.Errorf("a command that isn't one: %v", err)
 	}
 	out.Reset()
-	if err := jobsCommand(ctx, s, "./blog", nil, &out); err != nil || out.String() != "No job has failed for good.\n" {
+	if err := jobsCommand(ctx, s, commandQueue(s), "./blog", nil, &out); err != nil || out.String() != "No job has failed for good.\n" {
 		t.Errorf("with none failed: %q, %v", out.String(), err)
 	}
 }

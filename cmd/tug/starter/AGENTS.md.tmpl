@@ -231,7 +231,10 @@ with its `Push`, or in a handler's transaction through
 `Kind.In(data.jobs.in(tx))`. It carries what it needs to find its work, as
 IDs, and does it as it runs. A job on a schedule is `Schedule`'s, as
 `prune-jobs`. `./[[ .Name ]] jobs`, or `tug run jobs` in development, lists the
-jobs that failed for good, and runs them again.
+jobs that failed for good, and runs them again. Jobs that must run in
+order are a `queue.NewChain` of their kinds' `Step`s, and a set whose end
+is itself something to do is a `queue.NewBatch`, whose `Then` is another
+step; `tug run jobs batches` says where they stand.
 [[- end ]]
 
 ## Test it

@@ -262,7 +262,10 @@ is, and pushed, in a handler's transaction, through `a.jobs.in(tx)`. It
 carries what it needs to find its work, as IDs, and does it as it runs,
 as `VerifyMail` makes its mail, link and all. A job on a schedule is
 `Schedule`'s, as `prune-jobs`. The mail itself is in `mail.go`, in plain
-text and HTML.
+text and HTML. Jobs that must run in order are a `queue.NewChain` of
+their kinds' `Step`s, and a set whose end is itself something to do is a
+`queue.NewBatch`, whose `Then` is another step; `tug run jobs batches`
+says where they stand.
 
 ## Test it
 

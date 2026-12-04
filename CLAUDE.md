@@ -286,7 +286,15 @@ verified with no password for a verified email that has none, an email
 that has one refused, and the linking and unlinking a security page
 needs, each told of, and SSR, in four languages (no release): the
 guide's Server-side rendering page in the same four, which their index,
-Getting started and Pages link to.
+Getting started and Pages link to, and chains and batches (no release
+yet, v1.11.0 when cut): `queue.Step`, one job of a kind not yet pushed,
+of which `NewChain` runs its steps in order, each pushed as the one
+before it is done, in the same step as that one's `Done`, and `NewBatch`
+pushes a set whose last job ends the batch and pushes its `Then`,
+`Catch` or `Finally`, with `KeepGoing`, `Queue.FindBatch` and
+`CancelBatch`, through a `ChainStore` and a `BatchStore`, the starters'
+`next` and `batch_id` columns and their `batches` table, their `jobs`
+command's `batches`, `batch` and `cancel`, and `prune-batches`.
 `README.md` is the front door, and `docs/` the guide, a page per part of
 tug. Change them with the behaviour. The website is the guide made into
 pages by `site/`, which GitHub Pages serves, in English and in Spanish,
@@ -1234,9 +1242,20 @@ tests again with a migration of its own (`growsAMigration`), and reads
   tests it. The jobs
   are in the same database: `jobs_db.go.tmpl` is a `queue.ScheduleStore`
   and a `queue.UniqueStore`, which `jobs_test.go.tmpl` runs
-  `queuetest.TestStore` on, with a `schedules` table whose upsert only
-  moves forward, in a transaction with the job, and a `unique_key` column
-  under a unique index, which the claim clears, and an `alone_key`
+  `queuetest.TestStore` on, and a `queue.ChainStore` and `BatchStore`
+  (`DoneAndPush`, which inserts the chain's next job before deleting the
+  one that ran, as SQLite would otherwise hand the new row the id the old
+  one gave up; `PushBatch`, `BatchDone`, `BatchFailed`, `FindBatch`,
+  `Batches`, `CancelBatch` and `PruneBatches`, over a `batches` table and
+  the jobs' `next` and `batch_id` columns, with `takeOff`, which sets
+  `ended_at` in the one call that finds nothing of the batch left, so its
+  callbacks run once — Postgres needs `$3::bigint` for it, as a bare
+  `CASE` gives a parameter no type, and MySQL, which has no `RETURNING`,
+  takes the row `FOR UPDATE` and reads it back — and `dropWaiting`, the
+  jobs of a batch no claim holds, which a cancel drops and a failure
+  drops unless the batch keeps going), with a `schedules` table whose
+  upsert only moves forward, in a transaction with the job, and a
+  `unique_key` column under a unique index, which the claim clears, and an `alone_key`
   column, a `OneAtATime` job's key for its whole life, which `claimable`,
   the claim's condition, checks no held job of its kind has. Postgres's
   and MySQL's claims are transactions, `FOR UPDATE SKIP LOCKED`, and lock
@@ -1259,10 +1278,14 @@ tests again with a migration of its own (`growsAMigration`), and reads
   and `Failed` read; `main`'s queue, and the tests', carry
   `middleware.CarryRequestID`, which the `jobs` command shows
   (`fromRequest`).
-  `prune` deletes the held kinds whose time has passed. `jobs.in(tx)` is the Store that pushes in
+  `prune` deletes the held kinds whose time has passed, and
+  `pruneBatches`, the `prune-batches` job every night, the batches that
+  ended a day ago. `jobs.in(tx)` is the Store that pushes in
   a handler's transaction, and `jobsCommand` the `jobs` command, which
   `newApp` adds with `app.Command`, for `Run` to run in place of the
-  server.
+  server: the jobs that failed, `retry`, and `batches`, `batch <id>` and
+  `cancel <id>` (`batchStanding`, where one stands), which it's given the
+  queue for, as cancelling pushes the batch's `Finally`.
   `migrations.go.tmpl` embeds `migrations/` (`migrations`, through
   `migrate.Load`), and has `upToDate`, which `main` runs as the app
   starts, unless `migrating`, the binary run as the `migrate` command,
@@ -1620,7 +1643,12 @@ tests again with a migration of its own (`growsAMigration`), and reads
   `AtOnceStore` (a job's `AtOnce`, and a claim passes over it while as
   many of its kind are held; `KeepsAtOnce`), `HoldBackStore` (`HoldBack`,
   for `Rate`: the claim undone, and its kind held until a time),
-  `FailedStore` (`Failed` and `RunAgain`, for an app's command) and
+  `FailedStore` (`Failed` and `RunAgain`, for an app's command),
+  `ChainStore` (`DoneAndPush`, a chain's next job pushed with the one
+  before's `Done`), `BatchStore` (`PushBatch`, `BatchDone`, `BatchFailed`,
+  `FindBatch`, `Batches`, `CancelBatch`, `PruneBatches`; a batch's
+  `ended_at` is set by the one call that finds nothing of it left, so its
+  callbacks run once) and
   `CarryStore` (a job's `Carried`, through its claims, retries and
   listing; `KeepsCarried`). `carry.go`: `Carrier`, which `Config.Carry`
   lists; `carried`, what they take from a push's context, only for a
@@ -1647,10 +1675,29 @@ tests again with a migration of its own (`growsAMigration`), and reads
   committed. `pushScheduled`, at the top of `Run`'s loop, pushes each
   schedule's next run once the one pushed last has come round; every
   instance does, and `ScheduleStore.PushScheduled` (store.go) lets one win.
+  `chain.go`: `Step`, one job of a kind with its value, which `Kind.Step`
+  makes and a chain or a batch pushes when its turn comes (`stepWire`, as
+  a Store keeps it); `Chain` and `NewChain`, whose `Push` puts the first
+  step on the queue with the rest in its `Job.Next` (`chainWire`, the
+  steps left and the `Catch`), and `Queue.done`, which pushes the next in
+  the same step as the one before's `Done`, through a `ChainStore`'s
+  `DoneAndPush`, and `caught`, which pushes the `Catch` of a chain whose
+  step failed for good; `chainable` panics for a step of a `Unique` kind,
+  whose push would do nothing, or of a kind with no handler, and `jobFor`
+  makes a step's job with its kind's flags.
+  `batch.go`: `BatchID`, `Batch` (what a `BatchStore` keeps: `Total`,
+  `Pending`, `Failed`, `KeepGoing`, `Cancelled`, `Callbacks`, `EndedAt`,
+  and `Ended`), `NewBatch` and `PendingBatch` (`Name`, `Then`, `Catch`,
+  `Finally`, `KeepGoing`, `In`, `Push`, `PushAt`), `Queue.FindBatch` and
+  `CancelBatch`, `batchDone` and `fail`, which count a batch's job off as
+  it's done or fails, and `ended`, which pushes the callbacks of a batch
+  that just ended, the `Then` only when none failed and it wasn't
+  cancelled; a batch's job is never a chain's, and neither nests in the
+  other.
   `kind.go`: `Handle`, `Kind[T]` with `Push` and `PushAt` (the value as
-  JSON; `PushUnique` for a `Unique` kind, `PushLatest` for a `Latest` one)
-  and `Schedule`, `In` (the kind pushing to a Store the app made from its
-  transaction, which doesn't poke), and the options, `Unique`'s own
+  JSON; `PushUnique` for a `Unique` kind, `PushLatest` for a `Latest` one),
+  `Step` and `Schedule`, `In` (the kind pushing to a Store the app made
+  from its transaction, which doesn't poke), and the options, `Unique`'s own
   `UniqueOption`s among them (`Latest`, `OneAtATime`), `AtOnce`, `Rate`,
   with `Limiter`, and `OnFail[T]`, whose type `Handle` checks is the
   kind's (`onFailType`). `schedule.go`:

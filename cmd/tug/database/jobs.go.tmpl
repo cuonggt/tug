@@ -21,7 +21,11 @@ import (
 // keeps the limit with each in at_once, and a kind a rate holds back waits
 // in held_kinds. A job that fails for good stays for a month, with its
 // error and failed_at, for the jobs command to list and run again: ./blog
-// jobs, as jobsCommand has it. The tables' SQL is in jobs_db.go.
+// jobs, as jobsCommand has it. A chain's job carries the steps after it
+// in next, and the next is pushed as that one is done; a batch's job keeps
+// its batch in batch_id and counts off its batches row as it's done or
+// fails, and the last job of a batch ends it and runs its callbacks. The
+// tables' SQL is in jobs_db.go.
 //
 // run_at and held_until are Unix milliseconds, as each poll compares them
 // with the time.
@@ -91,13 +95,131 @@ func aloneKey(j *queue.Job) any {
 	return nil
 }
 
+// batchColumns is a batch's columns, in the order scanBatch reads them,
+// which each layer's SQL selects.
+const batchColumns = "id, name, total, pending, failed, keep_going, cancelled, callbacks, created_at, ended_at"
+
+// scanBatch reads a batch from a row of batchColumns. Its times are Unix
+// milliseconds, as the jobs' are, and ended_at is NULL while it runs.
+func scanBatch(row scanner) (*queue.Batch, error) {
+	b := &queue.Batch{}
+	var id, createdAt int64
+	var callbacks sql.NullString
+	var endedAt sql.NullInt64
+	err := row.Scan(&id, &b.Name, &b.Total, &b.Pending, &b.Failed, &b.KeepGoing, &b.Cancelled, &callbacks, &createdAt, &endedAt)
+	if err != nil {
+		return nil, err
+	}
+	b.ID = queue.BatchID(strconv.FormatInt(id, 10))
+	if callbacks.Valid {
+		b.Callbacks = []byte(callbacks.String)
+	}
+	b.CreatedAt = time.UnixMilli(createdAt)
+	if endedAt.Valid {
+		b.EndedAt = time.UnixMilli(endedAt.Int64)
+	}
+	return b, nil
+}
+
+// scanner is a row to read a batch from: a *sql.Row or a *sql.Rows.
+type scanner interface {
+	Scan(into ...any) error
+}
+
+// nextOf is the rest of a chain's job, for the next column, or "" for a
+// job that isn't a chain's, which NULLIF keeps as NULL; nextFrom reads it
+// back. The queue reads back the bytes it wrote, so the column is text.
+func nextOf(j *queue.Job) string {
+	return string(j.Next)
+}
+
+func nextFrom(column sql.NullString) []byte {
+	if !column.Valid || column.String == "" {
+		return nil
+	}
+	return []byte(column.String)
+}
+
+// batchOf is the batch a job belongs to, for the batch_id column, or NULL
+// for a job that belongs to none.
+func batchOf(j *queue.Job) any {
+	if j.Batch == "" {
+		return nil
+	}
+	return j.Batch
+}
+
+// pruneBatches deletes the batches that ended over a day ago: long enough
+// for a page or a command to have shown how one went, and the table
+// doesn't grow for ever. It's a job, which newApp schedules for every
+// night.
+func (s *jobs) pruneBatches(ctx context.Context, _ struct{}) error {
+	_, err := s.PruneBatches(ctx, time.Now().Add(-24*time.Hour))
+	return err
+}
+
 // jobsCommand is the jobs command, name jobs, which lists the jobs that
 // failed for good, and name jobs retry 42, or retry all, which puts them
 // back to run from their first attempt: the app's own binary, run where it
 // runs, with the database it's given. The queue of the app that serves
-// runs them, as it finds them at its next poll.
-func jobsCommand(ctx context.Context, s queue.FailedStore, name string, args []string, w io.Writer) error {
+// runs them, as it finds them at its next poll. name jobs batches lists
+// the batches still running, name jobs batch 7 says where one stands, and
+// name jobs cancel 7 stops it.
+func jobsCommand(ctx context.Context, s jobsStore, q *queue.Queue, name string, args []string, w io.Writer) error {
 	switch {
+	case len(args) == 1 && args[0] == "batches":
+		running, err := s.Batches(ctx)
+		if err != nil {
+			return err
+		}
+		if len(running) == 0 {
+			fmt.Fprintln(w, "No batch is running.")
+			return nil
+		}
+		fmt.Fprintf(w, "%s running:\n\n", howMany(len(running), "batch"))
+		for _, b := range running {
+			fmt.Fprintf(w, "  %s  %s\n", b.ID, batchStanding(b))
+		}
+		fmt.Fprintf(w, "\n%s jobs batch <id> says where one stands, and %s jobs cancel <id> stops it.\n", name, name)
+		return nil
+
+	case len(args) == 2 && args[0] == "batch":
+		b, err := s.FindBatch(ctx, args[1])
+		if err != nil {
+			return err
+		}
+		if b == nil {
+			return fmt.Errorf("no batch %s: %s jobs batches lists the ones still running, and a batch that ended is kept for a day", args[1], name)
+		}
+		fmt.Fprintf(w, "Batch %s%s\n  %s\n  pushed at %s\n", b.ID, batchName(b), batchStanding(b), b.CreatedAt.UTC().Format("2006-01-02 15:04:05 UTC"))
+		if b.Ended() {
+			fmt.Fprintf(w, "  ended at %s\n", b.EndedAt.UTC().Format("2006-01-02 15:04:05 UTC"))
+		}
+		if b.Failed > 0 {
+			fmt.Fprintf(w, "\n%s jobs lists the jobs that failed for good.\n", name)
+		}
+		return nil
+
+	case len(args) == 2 && args[0] == "cancel":
+		b, err := s.FindBatch(ctx, args[1])
+		if err != nil {
+			return err
+		}
+		if b == nil {
+			return fmt.Errorf("no batch %s: %s jobs batches lists the ones still running", args[1], name)
+		}
+		if b.Ended() {
+			fmt.Fprintf(w, "Batch %s has ended already, and is left as it is.\n", b.ID)
+			return nil
+		}
+		// The jobs of it that wait go; those a worker holds run to the
+		// end, and the last of them runs the batch's Finally.
+		if _, err := q.CancelBatch(ctx, b.ID); err != nil {
+			return err
+		}
+		fmt.Fprintf(w, "Batch %s cancelled: the %s that waited %s gone, and any running now will finish.\n",
+			b.ID, howMany(b.Pending, "job"), plural(b.Pending, "is", "are"))
+		return nil
 	case len(args) == 0:
 		failed, err := s.Failed(ctx)
 		if err != nil {
@@ -139,7 +261,40 @@ func jobsCommand(ctx context.Context, s queue.FailedStore, name string, args []s
 		fmt.Fprintf(w, "%s back to run, as the app's queue finds %s.\n", howMany(len(ids), "job"), plural(len(ids), "it", "them"))
 		return nil
 	}
-	return fmt.Errorf("%s jobs lists the jobs that failed for good, and %s jobs retry <id>, or retry all, runs them again", name, name)
+	return fmt.Errorf("%s jobs lists the jobs that failed for good, %s jobs retry <id>, or retry all, runs them again, and %s jobs batches lists the batches still running", name, name, name)
+}
+
+// jobsStore is what the jobs command needs of the jobs table: the jobs
+// that failed for good, and the batches.
+type jobsStore interface {
+	queue.FailedStore
+	queue.BatchStore
+}
+
+// batchStanding is where a batch stands, as a line of the jobs command.
+func batchStanding(b *queue.Batch) string {
+	switch {
+	case b.Cancelled && !b.Ended():
+		return fmt.Sprintf("cancelled, with %s still running of %d", howMany(b.Pending, "job"), b.Total)
+	case b.Cancelled:
+		return fmt.Sprintf("cancelled, after %s of %d ran", howMany(b.Total-b.Pending-b.Failed, "job"), b.Total)
+	case b.Failed > 0 && b.Ended():
+		return fmt.Sprintf("ended with %s failed, of %d", howMany(b.Failed, "job"), b.Total)
+	case b.Ended():
+		return fmt.Sprintf("ended, all %s run", howMany(b.Total, "job"))
+	case b.Failed > 0:
+		return fmt.Sprintf("%s of %d left, and %d failed", howMany(b.Pending, "job"), b.Total, b.Failed)
+	default:
+		return fmt.Sprintf("%s of %d left", howMany(b.Pending, "job"), b.Total)
+	}
+}
+
+// batchName is a batch's name in a sentence, or nothing for one with none.
+func batchName(b *queue.Batch) string {
+	if b.Name == "" {
+		return ""
+	}
+	return ", " + b.Name
 }
 
 // fromRequest says which request pushed j, by the ID it carried, for a
