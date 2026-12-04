@@ -136,14 +136,22 @@ jobs:
   # retracted, which mimetype's v1.4.15 was.
   #
   # The last release is the one before HEAD, so a release's own commit is
-  # read against the release before it, not against itself, as its branch
-  # is pushed, before its tag. The run of its tag's push has nothing to
-  # ask: gorelease refuses the version, which is the tag by then, and
-  # suggests none against the release HEAD is. So it says so, and passes.
-  # And tug's own versions come straight from GitHub: the run of a
-  # release's commit starts seconds after its tag, and a module proxy
-  # asked for a version before its tag shows keeps it missing for up to
-  # half an hour, for everyone, as v0.56.0 was.
+  # read against the release before it, not against itself. The version
+  # asked about is the next minor no tag has: on an ordinary push that's
+  # the one after the last release, which is what the work would become,
+  # and on a release's own push it's one minor further on, as the
+  # release's own version is a tag by then and gorelease won't judge a
+  # version that exists ("version v1.11.0 already exists"), nor suggest
+  # one when its base isn't the newest. The question is the same either
+  # way, that the change since the base is one a minor may carry, which
+  # from v1.0 is the whole of the promise, so every release's API is read
+  # whichever push gets there first: main's run and its tag's run are at
+  # the same commit, seconds apart, and v1.11.0 found that neither can be
+  # relied on to be the one without a tag.
+  # tug's own versions come straight from GitHub, which is how gorelease
+  # knows a tag is there; a module proxy asked for a version before its
+  # tag shows keeps it missing for up to half an hour, for everyone, as
+  # v0.56.0 was, and nothing here asks for one.
   api:
     name: api (gorelease)
     runs-on: ubuntu-24.04
@@ -159,19 +167,22 @@ jobs:
           go-version: stable
       - name: gorelease
         run: |
-          if release=$(git describe --tags --exact-match --match 'v*' HEAD 2>/dev/null); then
-            echo "HEAD is $release, whose API was read against the release before it as its branch was pushed." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           base=$(git describe --tags --abbrev=0 --match 'v*' HEAD^)
-          IFS=. read -r major minor _ <<< "${base#v}"
-          next="v$major.$((minor + 1)).0"
+          IFS=. read -r major _ _ <<< "${base#v}"
+          newest=$(git tag --list "v$major.*" --sort=-v:refname | head -1)
+          newest=${newest:-$base}
+          IFS=. read -r _ newestminor _ <<< "${newest#v}"
+          asked="v$major.$((newestminor + 1)).0"
           status=0
-          report=$(go run golang.org/x/exp/cmd/gorelease@v0.0.0-20261014143641-f0251eb4aa3e -base="$base" -version="$next" 2>&1) || status=$?
+          report=$(go run golang.org/x/exp/cmd/gorelease@v0.0.0-20261014143641-f0251eb4aa3e -base="$base" -version="$asked" 2>&1) || status=$?
           echo "$report"
           {
             echo "## The API since $base"
             echo
+            if release=$(git describe --tags --exact-match --match 'v*' HEAD 2>/dev/null); then
+              echo "HEAD is $release, whose version a tag has already, so gorelease was asked about $asked instead: the same question, that the change since $base is one a minor may carry."
+              echo
+            fi
             echo '```'
             echo "$report"
             echo '```'
